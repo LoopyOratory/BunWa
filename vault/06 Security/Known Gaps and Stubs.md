@@ -225,6 +225,9 @@ Owner report: the call agent misbehaved and the chat agent did not answer custom
 |---|---|
 | Separate defect found while fixing the above: the legacy `bunwa_model_settings` table duplicated the same providers and keys as the `chat` role. A blank role row plus a populated legacy row looked healthy on the dashboard while the runtime saw nothing. | The legacy row is cleared; from 2026-11-29 the chat runtime reads only the `chat` role, so there is one place to set - and one place to look for - the chat model. |
 
+A blank api key is a supported configuration - the runtime inherits the provider's env var - so only a blank
+`model` (or a base URL nothing can authenticate) means "nothing to send".
+
 CHAT role settings with a blank model are a silent-answer failure that never errors: when a customer's chat
 goes quiet, read `bunwa_model_role_settings` before debugging the engine. CI runs `bun test --parallel src/` as **4 shards**
 (`4x PARALLEL` in the log); a plain local `bun run test` keeps every file in one shard and hides the
