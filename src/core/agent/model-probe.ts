@@ -1,6 +1,13 @@
 import type { ModelProbeResult, ModelSettingsSecrets } from './agent.types';
 
 const TIMEOUT_MS = 20_000;
+/**
+ * Reasoning models (gemini-*-flash, deepseek, beam) spend completion tokens on
+ * hidden reasoning before the answer. A tiny budget makes them finish with
+ * `finish_reason: length` and `content: null`, and the probe then reports a
+ * model that cannot actually answer as healthy.
+ */
+const PROBE_MAX_TOKENS = 2048;
 
 interface ProbeEndpoint {
   served: 'primary' | 'fallback';
@@ -50,7 +57,7 @@ async function probeOpenAiCompatible(endpoint: ProbeEndpoint, signal: AbortSigna
     body: JSON.stringify({
       model: endpoint.model,
       messages: [{ role: 'user', content: 'Reply with the single word OK.' }],
-      max_tokens: 16,
+      max_tokens: PROBE_MAX_TOKENS,
     }),
     signal,
   });
@@ -59,8 +66,16 @@ async function probeOpenAiCompatible(endpoint: ProbeEndpoint, signal: AbortSigna
     throw new Error(`HTTP ${response.status}: ${detail.slice(0, 240)}`);
   }
   const body = (await response.json().catch(() => null)) as { choices?: { message?: { content?: string } }[] } | null;
-  const text = body?.choices?.[0]?.message?.content?.trim();
-  return text ? `Answered “${text.slice(0, 40)}”.` : 'Answered, but returned no text.';
+  const choice = body?.choices?.[0] as { message?: { content?: string | null }; finish_reason?: string } | undefined;
+  const text = choice?.message?.content?.trim();
+  if (text) return `Answered “${text.slice(0, 40)}”.`;
+  // Empty content is a real failure, not a healthy answer: it means the model
+  // never produced a reply the assistant can send.
+  throw new Error(
+    choice?.finish_reason === 'length'
+      ? 'Returned no text — it used the whole token budget on reasoning. Raise the max_tokens setting or pick a non-reasoning model.'
+      : 'Returned an empty reply (no text). Check the model id and provider.',
+  );
 }
 
 async function probeAnthropic(endpoint: ProbeEndpoint, signal: AbortSignal): Promise<string> {
@@ -75,7 +90,7 @@ async function probeAnthropic(endpoint: ProbeEndpoint, signal: AbortSignal): Pro
     },
     body: JSON.stringify({
       model: endpoint.model,
-      max_tokens: 16,
+      max_tokens: PROBE_MAX_TOKENS,
       messages: [{ role: 'user', content: 'Reply with the single word OK.' }],
     }),
     signal,

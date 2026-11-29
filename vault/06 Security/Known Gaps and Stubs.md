@@ -211,6 +211,21 @@ pass exercised templates, webhook create/delete, policy and `sendText` with the 
 | Unfetchable media answered a bare 500 | A file URL the remote host refuses, and a voice note that needs ffmpeg on a host without it, now answer 422 naming the cause. Voice notes that are already Ogg/Opus send without ffmpeg. |
 | Status audience | Status text/image/voice/video were sent with `contacts: [safe number]` only and deleted afterwards; the safe number plus the account itself were the only viewers. |
 
+## 0.6 Resolved 2026-11-29: chat agent silent or re-greeting, and the call agent failing
+
+Owner report: the call agent misbehaved and the chat agent did not answer customer WhatsApp messages. Root causes, all verified against the live instance.
+
+| Finding | Fix |
+|---|---|
+| `bunwa_model_role_settings.chat` was blank, so `composeReply` returned `null` before it ever called a model — every inbound message produced a read receipt, typing, then silence. The dashboard's Chat model page writes this role; the runtime falls back to `bunwa_model_settings` only when the role is absent. | The role now carries the same OpenCode Go primary (`beam-free`) and Gemini fallback as `bunwa_model_settings`. A startup warning already exists for the fully-unconfigured case. |
+| `max_tokens: 700` (chat) and `16` (model probe) starved reasoning models: they spend completion tokens on hidden reasoning, stop at `finish_reason: length` with `content: null`, and the customer got nothing. A 16-token probe also reported a model that cannot answer as healthy. | `BUNWA_CHAT_MAX_TOKENS` (default 2048) and `PROBE_MAX_TOKENS` 2048; an empty completion is a hard failure and falls through to the fallback model; the probe reports "used the whole token budget on reasoning" instead of success. |
+| The greeting stripper missed decorated greetings (`👋 Welcome to Vivita`, `*Hi there*`), so the model re-greeted on every turn, and stripping a greeting-only reply to an empty string dropped it entirely (or pushed it to the fallback model). | The pattern consumes leading emoji and punctuation; a reply that was only a greeting is kept intact instead of being emptied. |
+| Fish `s2.1-pro` answers `402 Insufficient API credit`; the TTS path then returned `null` and the reply fell back to text, and a call would have had no voice at all. | The `call` and `voice` roles use `s2.1-pro-free` (same cloned reference voice id, verified audibly on the `wa_tts` monitor). Restore `s2.1-pro` when credit is topped up. Open: the bridge takes its TTS model from the Fish **agent object**, not from the role — the agent is still `s2.1-pro`, so a call needs that model changed in the Fish dashboard too. |
+| `POST /api/sessions/:session/start` answered with the stored `_status` (last run) and leaked the sealed session config; `BUNWA_ALLOW_NO_AUTH=true` in the deployed `.env` made MCP and the API keyless (startup warns). | The start receipt answers the live status and strips `_*` fields (regression test in `sessions.test.ts`); delete `BUNWA_ALLOW_NO_AUTH` from the deployed `.env` and give the process a real `WAHA_API_KEY` (the key was empty while the warning claimed one was set — check for CRLF or quotes in the line). |
+
+CHAT role settings with a blank model are a silent-answer failure that never errors: when a customer's chat
+goes quiet, read `bunwa_model_role_settings` before debugging the engine.
+
 ## Related
 
 [[Roadmap]] · [[Testing]] · [[Dependency Injection]] · [[API Docs]] · [[OpenWA Parity]] · [[Plus Tier]]

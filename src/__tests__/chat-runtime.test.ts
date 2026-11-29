@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { Subject } from 'rxjs';
 import { chatRuntime } from '../core/agent/chat-runtime';
 import { agentService } from '../core/agent/agent.service';
@@ -55,13 +55,20 @@ const synthesizeCalls: string[] = [];
 let ttsFails = false;
 
 // The model call stub: any fetch goes to a fake OpenAI-compatible server.
-const modelResponses: Array<{ status: number; content?: string }> = [];
+const modelResponses: Array<{ status: number; content?: string | null; finishReason?: string }> = [];
 let modelCalls = 0;
 const stubFetch = (async () => {
   const next = modelResponses[modelCalls] ?? { status: 200, content: 'model reply' };
   modelCalls++;
   return new Response(
-    JSON.stringify({ choices: [{ message: { content: next.content ?? 'model reply' } }] }),
+    JSON.stringify({
+      choices: [
+        {
+          message: { content: next.content === undefined ? 'model reply' : next.content },
+          finish_reason: next.finishReason ?? 'stop',
+        },
+      ],
+    }),
     { status: next.status, headers: { 'content-type': 'application/json' } },
   );
 }) as unknown as typeof fetch;
@@ -118,7 +125,29 @@ beforeAll(() => {
   });
 });
 
+/** A chat role with a real fallback endpoint, as every production role has. */
+function configureFallback(): void {
+  (chatRuntime as any).getModelSettingsImpl = async () => ({
+    id: 'chat',
+    provider: 'openai-compatible',
+    baseUrl: 'https://model.test/v1',
+    hasApiKey: true,
+    model: 'unit-model',
+    apiKey: 'test-key',
+    fallbackProvider: 'openai-compatible',
+    fallbackBaseUrl: 'https://fallback.test/v1',
+    hasFallbackApiKey: true,
+    fallbackModel: 'fallback-model',
+    fallbackApiKey: 'test-fallback-key',
+    updatedAt: '',
+  });
+}
+
 describe('chat runtime pipeline', () => {
+  beforeEach(() => {
+    (chatRuntime as any).getModelSettingsImpl = undefined;
+  });
+
   test('sends read, typing, holds, stops typing, then sends the reply — in order', async () => {
     calls.length = 0;
     modelResponses.length = 0;
@@ -212,6 +241,49 @@ describe('chat runtime pipeline', () => {
     await (chatRuntime as any).answer('bound', '233555000444@c.us', message());
     expect(calls.filter((c) => c.what === 'send')).toHaveLength(0);
     expect(calls.some((c) => c.what === 'typing off')).toBe(true);
+  });
+
+  test('a reasoning model that spends its whole budget on reasoning falls back to the next model', async () => {
+    calls.length = 0;
+    modelResponses.length = 0;
+    modelCalls = 0;
+    configureFallback();
+    // beam-free / gemini-flash shape at a small token budget: the completion
+    // ends at `length` with `content: null`. Sending nothing left the customer
+    // on read; the fallback model must answer instead.
+    modelResponses.push({ status: 200, content: null, finishReason: 'length' });
+    modelResponses.push({ status: 200, content: 'We deliver to Kumasi for GHC 40.' });
+
+    await (chatRuntime as any).answer('bound', '233555000666@c.us', message({ body: 'Do you deliver to Kumasi?' }));
+
+    const sends = calls.filter((c) => c.what === 'send').map((c) => c.value);
+    expect(sends).toEqual(['We deliver to Kumasi for GHC 40.']);
+    expect(modelCalls).toBe(2);
+  });
+
+  test('a decorated greeting is stripped from the reply (emoji, asterisks)', async () => {
+    calls.length = 0;
+    modelResponses.length = 0;
+    modelCalls = 0;
+    // Seen live from beam-free: the "no greeting" instruction alone does not
+    // hold, and an emoji prefix defeated the old pattern, so the customer was
+    // re-greeted on every turn.
+    modelResponses.push({ status: 200, content: '👋 Welcome to Vivita.\n\nWe have the Redmi A3 for GHC 1,400.' });
+    await (chatRuntime as any).answer('bound', '233555000777@c.us', message({ body: 'What phones do you have under 2000?' }));
+    const sends = calls.filter((c) => c.what === 'send').map((c) => c.value);
+    expect(sends).toHaveLength(1);
+    expect(sends[0]).toBe('We have the Redmi A3 for GHC 1,400.');
+  });
+
+  test('an emoji-only greeting leaves the original reply intact', async () => {
+    calls.length = 0;
+    modelResponses.length = 0;
+    modelCalls = 0;
+    modelResponses.push({ status: 200, content: '👋 Hello!' });
+    await (chatRuntime as any).answer('bound', '233555000888@c.us', message({ body: 'hey' }));
+    const sends = calls.filter((c) => c.what === 'send').map((c) => c.value);
+    expect(sends).toHaveLength(1);
+    expect(sends[0].length).toBeGreaterThan(0);
   });
 
   test('single-flight coalesces a mid-reply follow-up into one send', async () => {

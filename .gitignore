@@ -74,3 +74,6 @@ bunwa2
 
 # whatsapp-web.js downloaded web assets
 .wwebjs_cache/
+
+# test audit stores (sessions.test.ts writes a temp dir per run)
+bunwa-audit-*/

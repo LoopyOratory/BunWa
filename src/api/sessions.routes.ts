@@ -138,8 +138,13 @@ export function createSessionsRouter(): Hono {
         const result = await manager.start(sessionName);
         return c.json({
           name: sessionName,
+          // The stored config carries sealed API keys, and its `_status` field
+          // holds the previous run's status (a restart used to answer
+          // `status: STOPPED, _status: WORKING`). Answer with the live status only.
           status: result.status || 'STARTING',
-          config: result.config || {},
+          config: redactSessionSecrets(
+            Object.fromEntries(Object.entries(result.config || {}).filter(([key]) => !key.startsWith('_'))),
+          ),
         });
       } catch (error: any) {
         routeLogger.error({ err: error.stack || error.message }, `POST /:session/start error for ${sessionName}`);

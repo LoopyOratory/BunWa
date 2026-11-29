@@ -85,6 +85,35 @@ describe('Sessions API', () => {
     const res = await app.fetch(req);
     expect(res.status).toBe(200);
   });
+
+  it('start answers with the live status, never the previous run’s `_status` or a key', async () => {
+    await app.fetch(
+      new Request('http://localhost/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': 'waha' },
+        body: JSON.stringify({ name: 'test-start-receipt' }),
+      }),
+    );
+    const manager = container.resolve(SessionManager);
+    const stored = (manager as any).getSessionConfig?.('test-start-receipt') ?? {};
+    (manager as any).start = async () => ({
+      status: 'STOPPED',
+      config: { ...stored, _status: 'WORKING', restApiKeys: [{ key: 'leak' }], mcp: { apiKeyHash: 'h', apiKeyCiphertext: 'c' } },
+    });
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/sessions/test-start-receipt/start', {
+        method: 'POST',
+        headers: { 'x-api-key': 'waha' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.status).toBe('STOPPED');
+    expect(Object.keys(data.config).some((k) => k.startsWith('_'))).toBe(false);
+    expect(data.config.restApiKeys).toBeUndefined();
+    expect(data.config.mcp?.apiKeyHash).toBeUndefined();
+  });
 });
 
 describe('Sessions API name filter', () => {

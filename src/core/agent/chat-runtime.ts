@@ -28,10 +28,14 @@
  * add "Hi there!", "Hello!", etc. even when told not to. This is a safety net.
  */
 function stripLeadingGreeting(text: string): string {
+  // Models decorate greetings: "👋 Welcome to Vivita.", "*Hi there*, ...".
+  // Strip the leading emoji/asterisks before matching, or the pattern misses
+  // and the customer gets re-greeted on every turn.
   const greetingPatterns = [
+    /^[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F*_~\s]*(?=(hi|hello|hey|hiya|howdy|greetings|good\b|welcome\b))/iu,
     /^(hi|hello|hey|hiya|howdy|greetings|good (morning|afternoon|evening|day))[!,.\s]*/i,
     /^(hi there|hello there|hey there|hiya there)[!,.\s]*/i,
-    /^(welcome back|welcome to vivita)[!,.\s]*/i,
+    /^(welcome back|welcome to vivita|welcome)[!,.\s]*/i,
   ];
   let result = text.trim();
   let stripped = false;
@@ -68,6 +72,13 @@ const TYPING_MAX_MS = Number(process.env.BUNWA_CHAT_TYPING_MAX_MS || 15000);
 const HUMAN_ACTIVE_HAND_BACK_MINUTES = Number(process.env.BUNWA_CHAT_HAND_BACK_MINUTES || 30);
 /** How long the model may take before the reply is abandoned (ms). */
 const MODEL_TIMEOUT_MS = 45_000;
+/**
+ * Reasoning models (beam-free, deepseek, gemini-flash) spend completion tokens
+ * on hidden reasoning before the visible answer. With a small budget they stop
+ * at `finish_reason: length` with `content: null` and the customer gets
+ * nothing, so the budget has to leave room for reasoning plus the reply.
+ */
+const MODEL_MAX_TOKENS = Number(process.env.BUNWA_CHAT_MAX_TOKENS || 2048);
 /** Conversation turns included as history for the model. */
 const HISTORY_TURNS = 12;
 /** Replies longer than this go out as voice notes (audio, per product rule). */
@@ -521,12 +532,16 @@ class ChatRuntimeService {
       ...history,
     ];
     const rawReply = await this.callChatModel(settings, messages);
-    // Post-process: strip leading greetings
-    const reply = rawReply ? stripLeadingGreeting(rawReply) : null;
+    // Post-process: strip leading greetings. A reply that was ONLY a greeting is
+    // still a reply — stripping it down to nothing must not turn into a silent
+    // customer or a second model call.
+    const reply = rawReply ? stripLeadingGreeting(rawReply) || rawReply.trim() : null;
     if (reply) return reply;
-    // Fallback model when the primary fails (same contract as vision).
+    // Fallback model when the primary fails or returns no text (same contract
+    // as vision). The safety-net post-processing applies to it as well — the
+    // fallback is exactly the model most likely to greet a continuing thread.
     if (settings.fallbackApiKey && settings.fallbackModel) {
-      return this.callChatModel(
+      const fallback = await this.callChatModel(
         {
           baseUrl: settings.fallbackBaseUrl,
           apiKey: settings.fallbackApiKey,
@@ -534,6 +549,7 @@ class ChatRuntimeService {
         },
         messages,
       );
+      return fallback ? stripLeadingGreeting(fallback) : null;
     }
     return null;
   }
@@ -555,16 +571,28 @@ class ChatRuntimeService {
           Authorization: `Bearer ${settings.apiKey}`,
           ...(settings.baseUrl?.includes('opencode.ai') ? { 'x-opencode-session': 'bunwa-chat' } : {}),
         },
-        body: JSON.stringify({ model: settings.model, messages, max_tokens: 700, temperature: 0.7 }),
+        body: JSON.stringify({
+          model: settings.model,
+          messages,
+          max_tokens: MODEL_MAX_TOKENS,
+          temperature: 0.7,
+        }),
         signal: controller.signal,
       });
       if (!response.ok) {
         this.logger.warn?.(`chat runtime: model ${settings.model} -> HTTP ${response.status}`);
         return null;
       }
-      const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-      const text = data.choices?.[0]?.message?.content?.trim();
-      return text || null;
+      const data = (await response.json()) as {
+        choices?: Array<{ message?: { content?: string | null }; finish_reason?: string }>;
+      };
+      const choice = data.choices?.[0];
+      const text = choice?.message?.content?.trim();
+      if (text) return text;
+      this.logger.warn?.(
+        `chat runtime: model ${settings.model} returned no text (finish_reason=${choice?.finish_reason ?? 'unknown'})`,
+      );
+      return null;
     } catch (error) {
       this.logger.warn?.(`chat runtime: model ${settings.model} call failed: ${error instanceof Error ? error.message : String(error)}`);
       return null;
