@@ -217,7 +217,7 @@ Owner report: the call agent misbehaved and the chat agent did not answer custom
 
 | Finding | Fix |
 |---|---|
-| `bunwa_model_role_settings.chat` was blank, so `composeReply` returned `null` before it ever called a model — every inbound message produced a read receipt, typing, then silence. The dashboard's Chat model page writes this role; the legacy `bunwa_model_settings` row still had models, so the dashboard could look healthy while the runtime had nothing to call. | The role now carries an OpenCode Go primary (`beam-free`) and a Gemini flash fallback, and is the only source the runtime reads. A startup warning already exists for the fully-unconfigured case. |
+| `bunwa_model_role_settings.chat` was blank, so `composeReply` returned `null` before it ever called a model — every inbound message produced a read receipt, typing, then silence. The dashboard's Chat model page writes this role; the legacy `bunwa_model_settings` row still had models, so the dashboard could look healthy while the runtime had nothing to call. | The role now carries an OpenCode Go primary (`beam-free`) and a Gemini flash fallback and is the only source the runtime reads. `main.ts` now passes a loader for the `chat` role, and the dashboard's Model roles dialog offers **Chat** with the OpenAI/Anthropic/Google picker, so one dialog sets what the runtime reads. |
 | `max_tokens: 700` (chat) and `16` (model probe) starved reasoning models: they spend completion tokens on hidden reasoning, stop at `finish_reason: length` with `content: null`, and the customer got nothing. A 16-token probe also reported a model that cannot answer as healthy. | `BUNWA_CHAT_MAX_TOKENS` (default 2048) and `PROBE_MAX_TOKENS` 2048; an empty completion is a hard failure and falls through to the fallback model; the probe reports "used the whole token budget on reasoning" instead of success. |
 | The greeting stripper missed decorated greetings (`👋 Welcome to Vivita`, `*Hi there*`), so the model re-greeted on every turn, and stripping a greeting-only reply to an empty string dropped it entirely (or pushed it to the fallback model). | The pattern consumes leading emoji and punctuation; a reply that was only a greeting is kept intact instead of being emptied. |
 | Fish `s2.1-pro` answers `402 Insufficient API credit`; the TTS path then returned `null` and the reply fell back to text, and a call would have had no voice at all. | The `call` and `voice` roles use `s2.1-pro-free` (same cloned reference voice id, verified audibly on the `wa_tts` monitor). Restore `s2.1-pro` when credit is topped up. Open: the bridge takes its TTS model from the Fish **agent object**, not from the role — the agent is still `s2.1-pro`, so a call needs that model changed in the Fish dashboard too. |
@@ -226,7 +226,9 @@ Owner report: the call agent misbehaved and the chat agent did not answer custom
 | Separate defect found while fixing the above: the legacy `bunwa_model_settings` table duplicated the same providers and keys as the `chat` role. A blank role row plus a populated legacy row looked healthy on the dashboard while the runtime saw nothing. | The legacy row is cleared; from 2026-11-29 the chat runtime reads only the `chat` role, so there is one place to set - and one place to look for - the chat model. |
 
 CHAT role settings with a blank model are a silent-answer failure that never errors: when a customer's chat
-goes quiet, read `bunwa_model_role_settings` before debugging the engine.
+goes quiet, read `bunwa_model_role_settings` before debugging the engine. Verifying "CI green" locally needs the
+same conditions: `bun scripts/verify-head-clean.ts` exports the commit, stubs the agent store and runs the CI
+command, because the api tests reach the chat runtime and behave differently when a real agent store answers.
 
 ## Related
 
