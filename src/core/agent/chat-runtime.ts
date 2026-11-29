@@ -161,6 +161,7 @@ class ChatRuntimeService {
     if (deps.sleep) this.sleep = deps.sleep;
     if (deps.randomTypingMs) this.randomTypingMs = deps.randomTypingMs;
     if (deps.fetchImpl) this.fetchImpl = deps.fetchImpl;
+    else if (typeof this.fetchImpl !== 'function') this.fetchImpl = globalThis.fetch;
     if (deps.resolveAgentId) this.resolveAgentIdImpl = deps.resolveAgentId;
     if (deps.makeRecorder) this.makeRecorderImpl = deps.makeRecorder;
     if (deps.getModelSettings) this.getModelSettingsImpl = deps.getModelSettings;
@@ -560,6 +561,12 @@ class ChatRuntimeService {
     messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   ): Promise<string | null> {
     if (!settings.baseUrl || !settings.apiKey || !settings.model) return null;
+    if (typeof this.fetchImpl !== 'function') {
+      // A test (or a caller) can wipe the shared singleton's fetch between
+      // requests; fail loudly in the log instead of throwing on `undefined(...)`.
+      this.logger.warn?.('chat runtime: no fetch implementation configured');
+      return null;
+    }
     const url = `${settings.baseUrl.replace(/\/$/, '')}/chat/completions`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS);
