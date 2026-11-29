@@ -248,6 +248,7 @@ A full drill against a running server (real API key, auth enforced, a copy of th
 | Mobile touch targets: New agent 36 px, sidebar toggle 32 px, Post status 32 px. | Open: below the 44 px rule; fix before the mobile-first onboarding flow is demoed. |
 | Sidebar nav is scrollable but the scrollbar is hidden; at 800 px height Workers/Apps/Event monitor/API docs sit below the fold with no visual cue. | Open: UX, not a blocker. |
 | Route 404s are logged at `level: 50` (error), so a verifier's expected 404s look like incidents. | Open: log hygiene. |
+| **The test suite wrote to the deployment's real `data/audit.db`**: 1,779 fixture rows (`list-test`, `restart-test`, …) plus earlier runs, and every future run added more. The audit page is a user-facing surface. | Fixed: the test preload sets `BUNWA_STORAGE_DIR` to a temp dir, so audit/sending-limit/template SQLite files are isolated. Historical fixture rows removed; `calltest`/`bunweb` history kept. |
 | `GET /api/infra/config` reports `type: null` for the live SQLite driver. | Open (known: the endpoint reports defaults, not live overrides). |
 | Templates list returns a bare array and create/update return the row, not `{ template }`. | Documented shape; clients must not assume a wrapper. |
 

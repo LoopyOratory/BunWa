@@ -17,6 +17,14 @@ if (!process.env.BUNWA_LOCAL_STORE_BASE_DIR) {
   process.env.BUNWA_LOCAL_STORE_BASE_DIR = mkdtempSync(join(tmpdir(), 'bunwa-test-sessions-'));
 }
 
+// Internal SQLite files (audit, sending limits, templates) default to ./data.
+// Without this the suite appends hundreds of fake session_started/
+// session_deleted rows to the deployment's real audit.db and the dashboard's
+// audit page is unreadable after a test run.
+if (!process.env.BUNWA_STORAGE_DIR) {
+  process.env.BUNWA_STORAGE_DIR = mkdtempSync(join(tmpdir(), 'bunwa-test-storage-'));
+}
+
 // Keyless access is opt-in in production (common/auth-policy.ts). The route
 // tests exercise handlers without credentials, so the suite opts in here; tests
 // that assert the closed default delete the variable themselves.
