@@ -557,9 +557,10 @@ class ChatRuntimeService {
     const reply = rawReply ? stripLeadingGreeting(rawReply) || rawReply.trim() : null;
     if (reply) return reply;
     // Fallback model when the primary fails or returns no text (same contract
-    // as vision). The safety-net post-processing applies to it as well — the
-    // fallback is exactly the model most likely to greet a continuing thread.
-    if (settings.fallbackApiKey && settings.fallbackModel) {
+    // as vision). A blank fallback key inherits the provider env var, exactly
+    // like the primary — gating on the stored key alone silently disabled every
+    // env-provisioned fallback. The safety-net post-processing applies here too.
+    if (settings.fallbackModel && (settings.fallbackApiKey || providerEnvApiKey(settings.fallbackBaseUrl))) {
       const fallback = await this.callChatModel(
         {
           baseUrl: settings.fallbackBaseUrl,

@@ -263,6 +263,35 @@ describe('chat runtime pipeline', () => {
     expect(modelCalls).toBe(2);
   });
 
+  test('an env-provisioned fallback answers when the primary is dead', async () => {
+    calls.length = 0;
+    modelResponses.length = 0;
+    modelCalls = 0;
+    const saved = process.env.OPENCODE_GO_API_KEY;
+    process.env.OPENCODE_GO_API_KEY = 'env-fallback-key';
+    // A blank fallback key inherits the provider env var. Gating the fallback
+    // on the stored key alone silently disabled every env-provisioned fallback,
+    // so a 503 from the primary left the customer on read.
+    (chatRuntime as any).getModelSettingsImpl = async () => ({
+      id: 'chat', provider: 'openai-compatible',
+      baseUrl: 'https://model.test/v1', apiKey: 'test-key', model: 'unit-model',
+      fallbackProvider: 'openai-compatible',
+      fallbackBaseUrl: 'https://opencode.ai/inference/go/openai/v1',
+      fallbackApiKey: null, fallbackModel: 'fallback-model', updatedAt: '',
+    });
+    modelResponses.push({ status: 503 });
+    modelResponses.push({ status: 200, content: 'Fallback answered.' });
+    try {
+      await (chatRuntime as any).answer('bound', '233555000999@c.us', message({ body: 'Are you there?' }));
+      expect(modelCalls).toBe(2);
+      expect(calls.filter((c) => c.what === 'send').map((c) => c.value)).toEqual(['Fallback answered.']);
+    } finally {
+      if (saved === undefined) delete process.env.OPENCODE_GO_API_KEY;
+      else process.env.OPENCODE_GO_API_KEY = saved;
+      (chatRuntime as any).getModelSettingsImpl = (chatRuntime as any).__baseGetModelSettings;
+    }
+  });
+
   test('a decorated greeting is stripped from the reply (emoji, asterisks)', async () => {
     calls.length = 0;
     modelResponses.length = 0;

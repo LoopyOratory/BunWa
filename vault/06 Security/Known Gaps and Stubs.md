@@ -235,6 +235,24 @@ cross-file failures. Reproduce CI with `BUNWA_AGENT_DB_PATH` pointing at a fresh
 `bun test --parallel src/` sharded as CI does (`--parallel=4`); a stub agent service is NOT a valid
 reproduction, because the real store's behaviour is what breaks the files.
 
+## 0.7 Verified 2026-11-29: pre-onboarding feature drill
+
+A full drill against a running server (real API key, auth enforced, a copy of the agent store) covering REST, MCP, agent features, media, webhooks, the dashboard and the call bridge. 114 routes checked: 40 work, 59 need a paired session, 2 need a parameter, 1 needs a WS ticket, 12 not applicable, **0 server errors**. All 15 dashboard routes render at 1440 and 390 with no console error, no API error and no horizontal overflow.
+
+| Finding | Status |
+|---|---|
+| Chat fallback was gated on a **stored** fallback key; a blank key (env-provisioned) disabled the fallback. A primary 503 then left the customer with no reply at all. | Fixed: the fallback fires when the stored key or the provider env var exists; regression test in `chat-runtime.test.ts`. |
+| `gemini-3.5-flash` answered 503 ("high demand") during the drill; the primary must not be the only model. | Deployment now uses `gemini-2.5-flash` with `beam-free` (OpenCode) as the fallback; both verified live. |
+| MCP `tools/list` answers without a key (tool calls are still refused). | Accepted: capability disclosure only, no data. Harden with auth if the port is public. |
+| An agent key with an empty allowlist gets JSON-RPC `-32601 Method not found` instead of an empty tool list. | Cosmetic; the security outcome (no tools) is correct. |
+| Mobile touch targets: New agent 36 px, sidebar toggle 32 px, Post status 32 px. | Open: below the 44 px rule; fix before the mobile-first onboarding flow is demoed. |
+| Sidebar nav is scrollable but the scrollbar is hidden; at 800 px height Workers/Apps/Event monitor/API docs sit below the fold with no visual cue. | Open: UX, not a blocker. |
+| Route 404s are logged at `level: 50` (error), so a verifier's expected 404s look like incidents. | Open: log hygiene. |
+| `GET /api/infra/config` reports `type: null` for the live SQLite driver. | Open (known: the endpoint reports defaults, not live overrides). |
+| Templates list returns a bare array and create/update return the row, not `{ template }`. | Documented shape; clients must not assume a wrapper. |
+
+Verified working end to end: agent create/update, wizard (six steps, prompt builder, skills, review), skills CRUD, knowledge ingest + vector search + RAG in the reply, effective prompt with profile, profiles (facts, extract-ready, summary, segments, prompt context), conversations + transcript, analytics (per agent and dashboard), live engagement, events, model roles + probe, tools preview (Fish/Google/MCP adapters), attachments (TXT, PDF, DOCX path, image through the vision model), external MCP server (register, refresh, namespaced tools, call, delete), agent MCP keys and allowlist isolation, templates, webhooks (delivery + HMAC absent without a secret), sessions lifecycle and the not-ready 422, STT (Whisper 429 -> Gemini transcript in 2 s), TTS (Fish free model), and the Fish call bridge both ways (caller speech transcribed, agent audio returned, 1588 ms first response).
+
 ## Related
 
 [[Roadmap]] · [[Testing]] · [[Dependency Injection]] · [[API Docs]] · [[OpenWA Parity]] · [[Plus Tier]]
