@@ -226,9 +226,11 @@ Owner report: the call agent misbehaved and the chat agent did not answer custom
 | Separate defect found while fixing the above: the legacy `bunwa_model_settings` table duplicated the same providers and keys as the `chat` role. A blank role row plus a populated legacy row looked healthy on the dashboard while the runtime saw nothing. | The legacy row is cleared; from 2026-11-29 the chat runtime reads only the `chat` role, so there is one place to set - and one place to look for - the chat model. |
 
 CHAT role settings with a blank model are a silent-answer failure that never errors: when a customer's chat
-goes quiet, read `bunwa_model_role_settings` before debugging the engine. Verifying "CI green" locally needs the
-same conditions: `bun scripts/verify-head-clean.ts` exports the commit, stubs the agent store and runs the CI
-command, because the api tests reach the chat runtime and behave differently when a real agent store answers.
+goes quiet, read `bunwa_model_role_settings` before debugging the engine. CI runs `bun test --parallel src/` as **4 shards**
+(`4x PARALLEL` in the log); a plain local `bun run test` keeps every file in one shard and hides the
+cross-file failures. Reproduce CI with `BUNWA_AGENT_DB_PATH` pointing at a fresh empty file and
+`bun test --parallel src/` sharded as CI does (`--parallel=4`); a stub agent service is NOT a valid
+reproduction, because the real store's behaviour is what breaks the files.
 
 ## Related
 
