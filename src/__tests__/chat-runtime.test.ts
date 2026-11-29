@@ -116,12 +116,12 @@ beforeAll(() => {
       synthesizeCalls.push(text);
       return ttsFails ? null : Buffer.from('FAKE-MP3');
     },
-    getModelSettings: async () => ({
+    getModelSettings: ((chatRuntime as any).__baseGetModelSettings = async () => ({
       id: 'chat', provider: 'openai-compatible' as any, baseUrl: 'https://model.test/v1',
       hasApiKey: true as any, model: 'unit-model', fallbackProvider: 'openai-compatible' as any,
       fallbackBaseUrl: '', hasFallbackApiKey: false as any, fallbackModel: '', updatedAt: '',
       apiKey: 'unit-key', fallbackApiKey: null,
-    }) as any,
+    })) as any,
   });
 });
 
@@ -145,7 +145,9 @@ function configureFallback(): void {
 
 describe('chat runtime pipeline', () => {
   beforeEach(() => {
-    (chatRuntime as any).getModelSettingsImpl = undefined;
+    // Back to the stub configured in beforeAll — `undefined` would make the
+    // runtime fall through to the real agent store.
+    (chatRuntime as any).getModelSettingsImpl = (chatRuntime as any).__baseGetModelSettings;
   });
 
   test('sends read, typing, holds, stops typing, then sends the reply — in order', async () => {

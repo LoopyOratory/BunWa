@@ -11,6 +11,7 @@
     "build": "bun build src/main.ts --outdir dist --target bun",
     "build:frontend": "bash scripts/build-frontend.sh",
     "test": "bun test --parallel src/",
+    "test:shards": "bun test --parallel=4 src/",
     "verify:calls": "bun run scripts/call-shim-harness.ts",
     "verify:call-tap": "bun run scripts/call-tap-harness.ts",
     "call:agent": "bun run scripts/call-agent.ts",

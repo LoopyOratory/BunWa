@@ -24,6 +24,21 @@
  */
 
 /**
+ * The environment variable a provider reads when the stored api key is blank.
+ * Mirrors the dashboard's "leave the key blank to use the env var" behaviour.
+ */
+function providerEnvApiKey(baseUrl: string | null | undefined): string {
+  const url = (baseUrl ?? '').toLowerCase();
+  if (url.includes('opencode.ai')) return process.env.OPENCODE_GO_API_KEY?.trim() || '';
+  if (url.includes('openai.com')) return process.env.OPENAI_API_KEY?.trim() || '';
+  if (url.includes('generativelanguage') || url.includes('googleapis.com')) {
+    return process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
+  }
+  if (url.includes('anthropic.com')) return process.env.ANTHROPIC_API_KEY?.trim() || '';
+  return '';
+}
+
+/**
  * Strip leading greetings from a reply. Models (especially free ones) tend to
  * add "Hi there!", "Hello!", etc. even when told not to. This is a safety net.
  */
@@ -524,7 +539,10 @@ class ChatRuntimeService {
     const settings = this.getModelSettingsImpl
       ? await this.getModelSettingsImpl().catch(() => null)
       : await agentService.getModelSettingsSecrets().catch(() => null);
-    if (!settings?.apiKey || !settings.model) {
+    // An api key can be blank on purpose: "inherit the env var for this
+    // provider" is a valid configuration, and `createChatClient` fills it in.
+    // Only a missing base URL or model means there is nothing to call.
+    if (!settings || !settings.model || (!settings.apiKey && !providerEnvApiKey(settings.baseUrl))) {
       this.logger.warn?.('chat runtime: no chat model configured — nothing to send');
       return null;
     }
@@ -560,7 +578,7 @@ class ChatRuntimeService {
     settings: { baseUrl: string | null; apiKey: string | null; model: string | null },
     messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   ): Promise<string | null> {
-    if (!settings.baseUrl || !settings.apiKey || !settings.model) return null;
+    if (!settings.baseUrl || (!settings.apiKey && !providerEnvApiKey(settings.baseUrl)) || !settings.model) return null;
     if (typeof this.fetchImpl !== 'function') {
       // A test (or a caller) can wipe the shared singleton's fetch between
       // requests; fail loudly in the log instead of throwing on `undefined(...)`.
@@ -575,7 +593,7 @@ class ChatRuntimeService {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${settings.apiKey}`,
+          Authorization: `Bearer ${settings.apiKey || providerEnvApiKey(settings.baseUrl)}`,
           ...(settings.baseUrl?.includes('opencode.ai') ? { 'x-opencode-session': 'bunwa-chat' } : {}),
         },
         body: JSON.stringify({
