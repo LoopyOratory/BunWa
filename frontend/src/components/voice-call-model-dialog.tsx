@@ -40,6 +40,7 @@ const VISION_PROVIDERS: Array<{ value: ModelProviderType; label: string }> = [
 ]
 
 const ROLES: Array<{ value: ModelRole; label: string }> = [
+  { value: "chat", label: "Chat model" },
   { value: "voice", label: "Voice model" },
   { value: "call", label: "Call model" },
   { value: "vision", label: "Vision model" },
@@ -108,7 +109,7 @@ export function VoiceCallModelDialog({
     }
   }
 
-  const availableProviders = role === "vision" ? VISION_PROVIDERS : PROVIDERS
+  const availableProviders = role === "vision" || role === "chat" ? VISION_PROVIDERS : PROVIDERS
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -116,7 +117,7 @@ export function VoiceCallModelDialog({
         <DialogHeader>
           <DialogTitle>Model roles</DialogTitle>
           <DialogDescription>
-            Configure voice, call, and vision models, plus the fallback BunWa should use when the primary fails.
+            Configure the chat, voice, call, and vision models, plus the fallback BunWa should use when the primary fails. The chat model is what answers inbound WhatsApp messages.
           </DialogDescription>
         </DialogHeader>
 

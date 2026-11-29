@@ -47,6 +47,14 @@ describe('stt fallback', () => {
   });
 
   test('a working primary result is returned without the fallback', async () => {
+    // The primary leg only exists when an stt role (or env) is configured. Without
+    // it the test skipped the endpoint it is about and fell into ffmpeg + Gemini,
+    // which fails on a machine that has no ffmpeg for fake bytes — green locally,
+    // red in CI. Configure a primary explicitly so the test always exercises it.
+    const saved = { base: process.env.BUNWA_STT_BASE_URL, key: process.env.BUNWA_STT_API_KEY, model: process.env.BUNWA_STT_MODEL };
+    process.env.BUNWA_STT_BASE_URL = 'https://stt.test/v1';
+    process.env.BUNWA_STT_API_KEY = 'stt-test-key';
+    process.env.BUNWA_STT_MODEL = 'whisper-test';
     const fetchImpl = (async (url: string | URL | Request) => {
       const target = String(url instanceof Request ? url.url : url);
       if (target.includes('/audio/transcriptions')) {
@@ -55,8 +63,19 @@ describe('stt fallback', () => {
       throw new Error('fallback should not be reached');
     }) as unknown as typeof fetch;
 
-    const transcript = await transcribeAudio({ bytes: AUDIO, mimetype: 'audio/ogg' }, { fetchImpl });
-    expect(transcript).toBe('primary transcript');
+    try {
+      const transcript = await transcribeAudio({ bytes: AUDIO, mimetype: 'audio/ogg' }, { fetchImpl });
+      expect(transcript).toBe('primary transcript');
+    } finally {
+      for (const [name, value] of [
+        ['BUNWA_STT_BASE_URL', saved.base],
+        ['BUNWA_STT_API_KEY', saved.key],
+        ['BUNWA_STT_MODEL', saved.model],
+      ] as const) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
   });
 
   test('primary and fallback both failing returns null', async () => {

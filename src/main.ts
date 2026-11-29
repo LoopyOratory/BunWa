@@ -13,6 +13,7 @@ import { isNoAuthAllowed } from './common/auth-policy';
 import { globalErrorHandler } from './middleware/error-handler';
 import { usingEncryptionKeyFallback } from './core/security/secret-box';
 import { chatRuntime } from './core/agent/chat-runtime';
+import { agentService } from './core/agent/agent.service';
 import { createApiRouter } from './api';
 import { createMcpRouter } from './mcp';
 import { createWebSocketHandler, setSessionManager } from './api/websocket';
@@ -182,7 +183,15 @@ async function bootstrap() {
 
   // The chat runtime answers inbound WhatsApp messages for agents bound via
   // settings.chat = { enabled, session }. No binding means no behaviour.
-  chatRuntime.configure({ manager: sessionManager, logger: log });
+  chatRuntime.configure({
+    manager: sessionManager,
+    // The runtime reads the `chat` model role (what the dashboard's chat model
+    // picker writes); the legacy bunwa_model_settings table is not consulted.
+    getModelSettings: async () => {
+      const role = await agentService.getModelRoleSettingsSecrets('chat');
+      return { ...role, id: 'chat' };
+    },
+  });
   // Start the predefined sessions first: a bound session has no event stream
   // until it is running, and the runtime must subscribe to the live object.
   await sessionManager.startPredefinedSessions();
