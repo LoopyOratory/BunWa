@@ -187,6 +187,21 @@ describe('chat runtime pipeline', () => {
     expect(calls.filter((c) => c.what === 'send')).toHaveLength(0);
   });
 
+  test('a media-only message (empty body) is answered, not dropped', async () => {
+    calls.length = 0;
+    modelResponses.length = 0;
+    modelCalls = 0;
+    // A voice note has no body. The inbound filter used to require text, so the
+    // attachment pipeline never ran and the customer got silence.
+    await (chatRuntime as any).handleInbound(
+      'bound',
+      message({ id: 'voice-1', body: '', hasMedia: true, type: 'voice' }),
+    );
+    const sends = calls.filter((c) => c.what === 'send').map((c) => c.value);
+    expect(sends).toHaveLength(1);
+    expect(modelCalls).toBe(1);
+  });
+
   test('a fromMe message the bot did not send silences the bot (human-active)', async () => {
     calls.length = 0;
     await (chatRuntime as any).handleInbound('bound', message({ fromMe: true, id: 'human-1' }));

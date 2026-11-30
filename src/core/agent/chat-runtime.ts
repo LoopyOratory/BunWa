@@ -362,7 +362,7 @@ class ChatRuntimeService {
       this.logger.info?.(`chat runtime: skipping group message in '${chatId}' (v1 handles 1:1 chats)`);
       return;
     }
-    if (!payload.body?.trim()) return;
+    if (!payload.body?.trim() && !payload.hasMedia) return;
     if ((this.humanActiveUntil.get(chatId) ?? 0) > this.now()) return;
 
     // Single-flight per chat: while replying, keep only the newest message.
