@@ -17,7 +17,6 @@ import { agentService } from './agent.service';
 
 const STT_TIMEOUT_MS = 60_000;
 const GEMINI_STT_MODEL = process.env.BUNWA_STT_GEMINI_MODEL || 'gemini-2.5-flash';
-const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 
 export interface TranscriptionInput {
   bytes: Buffer;
@@ -69,29 +68,46 @@ async function transcribeViaGemini(
   const timer = setTimeout(() => controller.abort(), STT_TIMEOUT_MS);
   try {
     const wav = await toWav(input.bytes);
-    const response = await fetchImpl(GEMINI_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: GEMINI_STT_MODEL,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: 'Transcribe this audio verbatim. Reply with the transcription only.' },
-              { type: 'input_audio', input_audio: { data: wav.toString('base64'), format: 'wav' } },
-            ],
-          },
-        ],
-      }),
-      signal: controller.signal,
+    // Native generateContent, not the OpenAI-compatible endpoint: the latter
+    // answers 503 or hangs for `input_audio`, while `inline_data` on the native
+    // endpoint transcribes the same WAV reliably.
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_STT_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const requestBody = JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: 'Transcribe this audio verbatim. Reply with the transcription only.' },
+            { inline_data: { mime_type: 'audio/wav', data: wav.toString('base64') } },
+          ],
+        },
+      ],
+      generationConfig: { maxOutputTokens: 1024 },
     });
-    if (!response.ok) {
-      console.warn(`stt: ${GEMINI_STT_MODEL} fallback -> HTTP ${response.status}`);
+    // 503/429 from Gemini are routine spikes, not permanent failures; one retry
+    // after a short pause keeps a voice note from being lost to a spike.
+    let response: Response | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      response = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: requestBody,
+        signal: controller.signal,
+      });
+      if (response.ok || (response.status !== 503 && response.status !== 429)) break;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 700));
+    }
+    if (!response || !response.ok) {
+      console.warn(`stt: ${GEMINI_STT_MODEL} fallback -> HTTP ${response?.status ?? 'no response'}`);
       return null;
     }
-    const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const content = data.choices?.[0]?.message?.content?.trim();
+    const data = (await response.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const content = (data.candidates?.[0]?.content?.parts ?? [])
+      .map((part) => part.text?.trim() ?? '')
+      .filter(Boolean)
+      .join('\n')
+      .trim();
     return content || null;
   } catch (error) {
     console.warn(`stt: gemini fallback failed: ${error instanceof Error ? error.message : String(error)}`);

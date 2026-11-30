@@ -28,7 +28,10 @@ describe('stt fallback', () => {
       if (target.includes('/audio/transcriptions')) {
         return jsonResponse({ error: 'rate limited' }, 429);
       }
-      return jsonResponse({ choices: [{ message: { content: '  Hello from the fallback  ' } }] });
+      if (target.includes(':generateContent')) {
+        return jsonResponse({ candidates: [{ content: { parts: [{ text: '  Hello from the fallback  ' }] } }] });
+      }
+      return jsonResponse({ error: 'unexpected endpoint' }, 500);
     }) as unknown as typeof fetch;
 
     const transcript = await transcribeAudio(
@@ -40,10 +43,10 @@ describe('stt fallback', () => {
     const geminiCall = calls.find((c) => c.url.includes('generativelanguage'));
     expect(geminiCall).toBeDefined();
     const body = JSON.parse(geminiCall!.body!);
-    expect(body.model).toBe('gemini-2.5-flash');
-    const audioPart = body.messages[0].content.find((part: any) => part.type === 'input_audio');
-    expect(audioPart.input_audio.format).toBe('wav');
-    expect(audioPart.input_audio.data).toBe(WAV.toString('base64'));
+    expect(geminiCall!.url).toContain('gemini-2.5-flash:generateContent');
+    const audioPart = body.contents[0].parts.find((part: any) => part.inline_data);
+    expect(audioPart.inline_data.mime_type).toBe('audio/wav');
+    expect(audioPart.inline_data.data).toBe(WAV.toString('base64'));
   });
 
   test('a working primary result is returned without the fallback', async () => {
