@@ -348,10 +348,6 @@ class ChatRuntimeService {
 
     // Inbound (MESSAGE carries inbound only on both engines).
     if (event !== BUNWAEvents.MESSAGE) return;
-    if (this.handledIds.has(payload.id)) return;
-    this.handledIds.add(payload.id);
-    if (this.handledIds.size > 5000) this.handledIds.clear();
-
     const chatId = payload.from;
     if (isBroadcast(chatId)) return;
     if (isGroup(chatId)) {
@@ -363,6 +359,18 @@ class ChatRuntimeService {
       `chat runtime: inbound ${payload.type}${payload.hasMedia ? ' (media)' : ''} from '${chatId}'`,
     );
     if ((this.humanActiveUntil.get(chatId) ?? 0) > this.now()) return;
+
+    // The event path and the polling fallback serialize the same message
+    // differently (`false_<chat>_<id>` vs `<id>`). Dedupe on the bare id per
+    // chat, or the same document/image is resolved twice — one reply, one
+    // timeout and a duplicate note.
+    const bareId = payload.id.includes('_')
+      ? payload.id.slice(payload.id.lastIndexOf('_') + 1)
+      : payload.id;
+    const dedupeKey = `${chatId}\u0000${bareId}`;
+    if (this.handledIds.has(dedupeKey)) return;
+    this.handledIds.add(dedupeKey);
+    if (this.handledIds.size > 5000) this.handledIds.clear();
 
     // Single-flight per chat: while replying, keep only the newest message.
     if (this.inFlight.get(chatId)) {
