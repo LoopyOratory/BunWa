@@ -15,6 +15,7 @@
 import sharp from 'sharp';
 import { extractDocumentText, MAX_KNOWLEDGE_FILE_BYTES } from '../knowledge/extract';
 import type { ModelProviderType, VisionSettings } from './agent.types';
+import { transcribeAudio } from './stt';
 
 export const MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024;
 export const MAX_ATTACHMENT_TEXT_CHARS = 24_000;
@@ -34,7 +35,7 @@ const IMAGE_MIME_TYPES = new Set([
   'image/heif',
 ]);
 
-export type AttachmentKind = 'document' | 'image';
+export type AttachmentKind = 'document' | 'image' | 'audio';
 
 export interface AttachmentInput {
   bytes: Uint8Array;
@@ -69,6 +70,10 @@ export interface AttachmentReaderOptions {
   timeoutMs?: number;
   /** Injectable for tests; defaults to global fetch. */
   fetchImpl?: typeof fetch;
+  /** Optional per-agent STT override handed to the transcription. */
+  stt?: { baseUrl?: string | null; model?: string | null; apiKey?: string | null };
+  /** Audio decode (ffmpeg by default); tests inject one. */
+  toWav?: (bytes: Buffer) => Promise<Buffer>;
 }
 
 const IMAGE_PROMPT = `You read images for a WhatsApp business agent. Return plain text only, no markdown.
@@ -337,6 +342,27 @@ export async function readAttachment(
   const kind: AttachmentKind = image ? 'image' : 'document';
   const filename = safeFilename(input, kind);
   const mimetype = (input.mimetype ?? (image ? 'image/jpeg' : 'application/octet-stream')).split(';')[0].trim();
+
+  // Audio is a first-class attachment: the agent reads it through the stt role
+  // instead of failing as an unreadable "document".
+  const rawMime = (input.mimetype ?? '').split(';')[0].trim().toLowerCase();
+  if (rawMime.startsWith('audio/') || rawMime === 'application/ogg') {
+    const transcript = await transcribeAudio(
+      { bytes: Buffer.from(input.bytes), mimetype: input.mimetype ?? rawMime },
+      { stt: options.stt, fetchImpl: options.fetchImpl, toWav: options.toWav },
+    );
+    if (!transcript) throw new Error('This voice note could not be transcribed.');
+    const limited = truncateText(transcript, options.maxChars ?? MAX_ATTACHMENT_TEXT_CHARS);
+    return {
+      kind: 'audio',
+      filename,
+      mimetype: rawMime,
+      sizeBytes: input.bytes.length,
+      text: limited.text,
+      truncated: limited.truncated,
+      metadata: { caption: input.caption?.trim() || null, transcript: true },
+    };
+  }
 
   if (image) {
     let normalized: Buffer;

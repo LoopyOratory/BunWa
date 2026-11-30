@@ -75,7 +75,6 @@ import { agentService } from './agent.service';
 import { RuntimeRecorder } from './runtime-recorder';
 import { readAttachment, MAX_ATTACHMENT_BYTES, type AttachmentInput } from './attachment-reader';
 import { readMediaFile } from '../../mcp/tools/media.tools';
-import { transcribeAudio } from './stt';
 import { synthesizeSpeech } from './tts';
 import type { Agent, ModelSettingsSecrets } from './agent.types';
 import { BUNWAPresenceStatus, BUNWAEvents } from '../../structures/enums.dto';
@@ -650,6 +649,8 @@ class ChatRuntimeService {
     messageId: string,
     caption?: string,
   ): Promise<{ kind: string; text: string } | null> {
+    // Per-agent attachments (agent.settings.media = { stt, vision }) override the
+    // platform roles for this reader; anything unset inherits them.
     try {
       const whatsapp = await this.manager?.getWorkingSession(session);
       const message: any = await (whatsapp as any)?.getChatMessage(chatId, messageId, { downloadMedia: true });
@@ -659,16 +660,15 @@ class ChatRuntimeService {
       const readName = storedName || media.filename || '';
       if (!readName) return null;
       const { bytes, mimetype } = await readMediaFile(session, readName, MAX_ATTACHMENT_BYTES);
-      if (mimetype.startsWith('audio/')) {
-        const transcript = await transcribeAudio({ bytes, mimetype, language: undefined });
-        return transcript ? { kind: 'voice note', text: transcript } : { kind: 'voice note', text: '' };
-      }
+      // One reader for every attachment type: it routes by mimetype (audio
+      // through the stt role, images through vision, documents through
+      // extraction). A caption travel with the image/document prompt.
       const input: AttachmentInput = { bytes, mimetype, filename: media.filename || readName, caption };
       const settings = await agentService.getVisionSettings();
       const result = await readAttachment(input, { settings });
+      if (result.kind === 'audio') return { kind: 'voice note', text: result.text };
       if (result.kind === 'image') return { kind: 'image', text: result.text };
-      if (result.kind === 'document') return { kind: 'document', text: result.text };
-      return { kind: result.kind, text: '' };
+      return { kind: 'document', text: result.text };
     } catch (error) {
       this.logger.warn?.(`chat runtime: attachment resolution failed: ${error instanceof Error ? error.message : String(error)}`);
       return null;

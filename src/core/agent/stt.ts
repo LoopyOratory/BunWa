@@ -30,6 +30,8 @@ export interface TranscribeDeps {
   fetchImpl?: typeof fetch;
   /** Defaults to spawning ffmpeg; tests replace it. */
   toWav?: (bytes: Buffer) => Promise<Buffer>;
+  /** Per-agent STT override (agent.settings.media.stt); missing fields inherit the role. */
+  stt?: { baseUrl?: string | null; model?: string | null; apiKey?: string | null };
 }
 
 async function getGeminiApiKey(): Promise<string> {
@@ -187,12 +189,14 @@ async function transcribeViaChatAudio(
 }
 
 export async function transcribeAudio(input: TranscriptionInput, deps: TranscribeDeps = {}): Promise<string | null> {
+  // An agent key may pass its own STT (base URL / model / key); anything missing
+  // falls back to the platform `stt` role, then env defaults.
   const settings = await agentService
     .getModelRoleSettingsSecrets('stt')
     .catch(() => null);
-  const baseUrl = settings?.baseUrl?.trim() || process.env.BUNWA_STT_BASE_URL?.trim() || '';
-  const apiKey = settings?.apiKey?.trim() || process.env.BUNWA_STT_API_KEY?.trim() || '';
-  const model = settings?.model?.trim() || process.env.BUNWA_STT_MODEL?.trim() || '';
+  const baseUrl = (deps.stt?.baseUrl || settings?.baseUrl || process.env.BUNWA_STT_BASE_URL || '').trim();
+  const apiKey = (deps.stt?.apiKey || settings?.apiKey || process.env.BUNWA_STT_API_KEY || '').trim();
+  const model = (deps.stt?.model || settings?.model || process.env.BUNWA_STT_MODEL || '').trim();
 
   const envApiKey = providerEnvKey(baseUrl);
   const effectiveApiKey = apiKey || envApiKey;

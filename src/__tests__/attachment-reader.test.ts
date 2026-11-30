@@ -127,6 +127,37 @@ describe('attachment reader', () => {
     ]);
   });
 
+  test('an audio attachment is transcribed through the stt dependency', async () => {
+    const saved = { ...process.env };
+    process.env.BUNWA_STT_BASE_URL = 'https://opencode.ai/inference/go/openai/v1';
+    process.env.BUNWA_STT_API_KEY = 'oc-test';
+    process.env.BUNWA_STT_MODEL = 'mimo-v2.6-flash';
+    process.env.OPENCODE_GO_API_KEY = 'oc-test';
+    const calls: string[] = [];
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      calls.push(String(url instanceof Request ? url.url : url));
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: null, reasoning: 'Do you deliver to Kumasi?' } }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }) as typeof fetch;
+    try {
+      const result = await readAttachment(
+        { bytes: new Uint8Array([1, 2, 3]), mimetype: 'audio/ogg; codecs=opus', filename: 'note.bin' },
+        // fake OGG bytes need a toWav stub; the transcript comes from the stub fetch
+        { settings: settings(), fetchImpl: globalThis.fetch, toWav: async () => new Uint8Array([82, 73, 70, 70]) } as any,
+      );
+      expect(result.kind).toBe('audio');
+      expect(result.text).toBe('Do you deliver to Kumasi?');
+      expect(calls.some((url) => url.includes('/chat/completions'))).toBe(true);
+    } finally {
+      for (const key of ['BUNWA_STT_BASE_URL', 'BUNWA_STT_API_KEY', 'BUNWA_STT_MODEL', 'OPENCODE_GO_API_KEY'] as const) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    }
+  });
+
   test('rejects an unsupported file type with a plain message', async () => {
     await expect(
       readAttachment(
