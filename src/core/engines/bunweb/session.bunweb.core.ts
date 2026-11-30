@@ -672,7 +672,11 @@ export class WhatsappSessionBunWebCore extends WhatsappSession {
     }
     const { state, saveCreds } = this.authBUNWEBStore;
     const agents = this.makeProxyAgents();
-    const waVersion = await resolveWaWebVersion();
+    // Diagnostic escape hatch: a newer WA Web version can outrun what the
+    // rest of the message builders expect. `default` uses Baileys' bundled
+    // version instead of the live one.
+    const waVersion =
+      process.env.BUNWA_WA_VERSION === 'default' ? null : await resolveWaWebVersion();
     const socketConfig: SocketConfig = {
       ...this.getSocketConfig(agents, state),
       ...(waVersion ? { version: waVersion } : {}),
