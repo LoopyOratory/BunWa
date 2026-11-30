@@ -291,23 +291,17 @@ class ChatRuntimeService {
           hasMedia: Boolean(m.hasMedia),
         };
         if ((this.humanActiveUntil.get(chat.id) ?? 0) > this.now()) continue;
-        if (this.handledIds.has(payload.id)) {
-          // Already handled; mark read to clear unread badge.
-          try { await (whatsapp as any).sendSeen?.({ chatId: chat.id, messageId: payload.id }); } catch {}
-          continue;
+        // Route the polling fallback through the same pipeline as the event
+        // path: dedupe, logging, in-flight coalescing and attachment handling
+        // must not differ by discovery path. Two independent calls into
+        // answer() used to resolve the same document twice — one reply, one
+        // 20s timeout and a duplicate note.
+        try {
+          await (whatsapp as any).sendSeen?.({ chatId: chat.id, messageId: payload.id });
+        } catch {
+          // A read receipt is best-effort; polling still answers.
         }
-        this.handledIds.add(payload.id);
-        if (this.handledIds.size > 5000) this.handledIds.clear();
-        if (this.inFlight.get(chat.id)) {
-          this.pending.set(chat.id, payload);
-          continue;
-        }
-        await this.answer(session, chat.id, payload);
-        const next = this.pending.get(chat.id);
-        if (next) {
-          this.pending.delete(chat.id);
-          await this.answer(session, chat.id, next);
-        }
+        await this.onMessage(session, BUNWAEvents.MESSAGE, payload);
       }
     }
   }
