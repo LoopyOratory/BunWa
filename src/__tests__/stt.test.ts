@@ -49,6 +49,41 @@ describe('stt fallback', () => {
     expect(audioPart.inline_data.data).toBe(WAV.toString('base64'));
   });
 
+  test('an OpenCode audio chat model is used through chat/completions', async () => {
+    const saved = { ...process.env };
+    process.env.BUNWA_STT_BASE_URL = 'https://opencode.ai/inference/go/openai/v1';
+    process.env.BUNWA_STT_API_KEY = 'oc-test-key';
+    process.env.BUNWA_STT_MODEL = 'mimo-v2.6-flash';
+    process.env.OPENCODE_GO_API_KEY = 'oc-test-key';
+    const calls: Array<{ url: string; headers: Record<string, string>; body?: string }> = [];
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      const target = String(url instanceof Request ? url.url : url);
+      calls.push({ url: target, headers: (init?.headers ?? {}) as Record<string, string>, body: typeof init?.body === 'string' ? init.body : undefined });
+      // Reasoning models put the transcript in `reasoning` with content null.
+      return jsonResponse({ choices: [{ message: { content: null, reasoning: '  Hello from MiMo  ' } }] });
+    }) as unknown as typeof fetch;
+    try {
+      const transcript = await transcribeAudio(
+        { bytes: AUDIO, mimetype: 'audio/ogg; codecs=opus' },
+        { fetchImpl, toWav: async () => WAV },
+      );
+      expect(transcript).toBe('Hello from MiMo');
+      const call = calls.find((c) => c.url.includes('/chat/completions'));
+      expect(call).toBeDefined();
+      expect(call!.url).toContain('opencode.ai');
+      expect(call!.headers['x-opencode-session']).toBe('bunwa-stt');
+      const body = JSON.parse(call!.body!);
+      expect(body.model).toBe('mimo-v2.6-flash');
+      const audioPart = body.messages[0].content.find((part: any) => part.type === 'input_audio');
+      expect(audioPart.input_audio.format).toBe('wav');
+    } finally {
+      for (const key of ['BUNWA_STT_BASE_URL', 'BUNWA_STT_API_KEY', 'BUNWA_STT_MODEL', 'OPENCODE_GO_API_KEY'] as const) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    }
+  });
+
   test('a working primary result is returned without the fallback', async () => {
     // The primary leg only exists when an stt role (or env) is configured. Without
     // it the test skipped the endpoint it is about and fell into ffmpeg + Gemini,

@@ -117,6 +117,75 @@ async function transcribeViaGemini(
   }
 }
 
+
+/** Env key for a role provisioned without a stored secret. */
+function providerEnvKey(baseUrl: string): string {
+  const url = (baseUrl || '').toLowerCase();
+  if (url.includes('opencode.ai')) return process.env.OPENCODE_GO_API_KEY?.trim() || '';
+  if (url.includes('openai.com')) return process.env.OPENAI_API_KEY?.trim() || '';
+  return '';
+}
+
+/**
+ * Audio-capable chat models (OpenCode Go's MiMo and Gemini) take the clip as an
+ * `input_audio` part on /chat/completions and expose no /audio/transcriptions
+ * endpoint. Reasoning models can leave `content` null and put the transcript in
+ * `reasoning`, so both are read.
+ */
+async function transcribeViaChatAudio(
+  baseUrl: string,
+  model: string,
+  apiKey: string,
+  input: TranscriptionInput,
+  deps: TranscribeDeps,
+): Promise<string | null> {
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const toWav = deps.toWav ?? ffmpegToWav;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), STT_TIMEOUT_MS);
+  try {
+    const wav = await toWav(input.bytes);
+    const response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        ...(baseUrl.includes('opencode.ai') ? { 'x-opencode-session': 'bunwa-stt' } : {}),
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 1024,
+        temperature: 0,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'Transcribe this audio verbatim. Output only the transcription, no commentary.' },
+              { type: 'input_audio', input_audio: { data: wav.toString('base64'), format: 'wav' } },
+            ],
+          },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      console.warn(`stt: ${model} audio-chat -> HTTP ${response.status}`);
+      return null;
+    }
+    const data = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string | null; reasoning?: string | null; reasoning_content?: string | null } }>;
+    };
+    const message = data.choices?.[0]?.message;
+    const text = (message?.content || message?.reasoning || message?.reasoning_content || '').trim();
+    return text || null;
+  } catch (error) {
+    console.warn(`stt: ${model} audio-chat failed: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function transcribeAudio(input: TranscriptionInput, deps: TranscribeDeps = {}): Promise<string | null> {
   const settings = await agentService
     .getModelRoleSettingsSecrets('stt')
@@ -125,7 +194,14 @@ export async function transcribeAudio(input: TranscriptionInput, deps: Transcrib
   const apiKey = settings?.apiKey?.trim() || process.env.BUNWA_STT_API_KEY?.trim() || '';
   const model = settings?.model?.trim() || process.env.BUNWA_STT_MODEL?.trim() || '';
 
-  if (baseUrl && apiKey && model) {
+  const envApiKey = providerEnvKey(baseUrl);
+  const effectiveApiKey = apiKey || envApiKey;
+  if (baseUrl && effectiveApiKey && model) {
+    if (baseUrl.includes('opencode.ai')) {
+      // OpenCode Go exposes chat models only; audio goes through chat/completions.
+      const transcript = await transcribeViaChatAudio(baseUrl, model, effectiveApiKey, input, deps);
+      if (transcript) return transcript;
+    } else {
     const url = `${baseUrl.replace(/\/$/, '')}/audio/transcriptions`;
     const form = new FormData();
     const extension = input.mimetype.includes('ogg')
@@ -160,6 +236,7 @@ export async function transcribeAudio(input: TranscriptionInput, deps: Transcrib
       console.warn(`stt: transcription failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       clearTimeout(timer);
+    }
     }
   }
 

@@ -25,6 +25,12 @@ if (!process.env.BUNWA_STORAGE_DIR) {
   process.env.BUNWA_STORAGE_DIR = mkdtempSync(join(tmpdir(), 'bunwa-test-storage-'));
 }
 
+// Agent data too: a test that reads the stt/vision/chat role must not inherit
+// whatever this machine has configured in the deployment's agent store.
+if (!process.env.BUNWA_AGENT_DB_PATH) {
+  process.env.BUNWA_AGENT_DB_PATH = join(mkdtempSync(join(tmpdir(), 'bunwa-test-agent-')), 'bunwa-agent.sqlite');
+}
+
 // Keyless access is opt-in in production (common/auth-policy.ts). The route
 // tests exercise handlers without credentials, so the suite opts in here; tests
 // that assert the closed default delete the variable themselves.
