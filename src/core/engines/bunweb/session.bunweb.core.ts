@@ -61,7 +61,7 @@ import {
   ToGroupV2Participants,
   ToGroupV2UpdateEvent,
 } from './groups.bunweb';
-import { randomId, sendButtonMessage, buildButtonBinaryNodes, wrapInteractiveMessage } from './bunweb.buttons';
+import { randomId, sendButtonMessage, sendClassicList, buildButtonBinaryNodes, wrapInteractiveMessage } from './bunweb.buttons';
 import {
   createNewsletter,
   fetchSubscribedNewsletters,
@@ -2129,50 +2129,13 @@ export class WhatsappSessionBunWebCore extends WhatsappSession {
   async sendList(request: SendListRequest) {
     const chatId = await this.resolveAndGate(request.chatId);
     return this.sendWithPolicy(chatId, async () => {
-      const sections = request.sections.map((s) => ({
-        title: s.title || '',
-        rows: (s.rows || []).map((r) => ({
-          title: r.title || '',
-          description: r.description || '',
-          rowId: r.rowId || randomId(),
-        })),
-      }));
-      const options: any = await this.getMessageOptions(request);
-      // Sent as interactiveMessage directly (no viewOnceMessage wrapper — that
-      // marks the message view-once, unrelated to rendering the list/buttons).
-      const inner: any = {
-        messageContextInfo: {
-          deviceListMetadata: {},
-          deviceListMetadataVersion: 2,
-        },
-        interactiveMessage: {
-          body: { text: request.description || '' },
-          header: request.title ? { title: request.title } : undefined,
-          nativeFlowMessage: {
-            buttons: [
-              {
-                name: 'single_select',
-                buttonParamsJson: JSON.stringify({
-                  title: request.button || 'Options',
-                  sections: sections,
-                }),
-              },
-            ],
-            messageParamsJson: JSON.stringify({}),
-          },
-        },
-      };
-      const msg = proto.Message.create(wrapInteractiveMessage(inner) as any);
-      const fullMessage = generateWAMessageFromContent(chatId, msg, {
-        userJid: this.sock?.user?.id ?? '',
-      });
-      // WhatsApp requires the same biz/interactive/native_flow (+ bot for
-      // private chats) binary nodes as sendButtons for the list to render.
-      // fullMessage.message is guaranteed present: it was just built from
-      // the freshly-constructed `msg` content above.
-      await this.sock.relayMessage(chatId, fullMessage.message!, {
-        messageId: fullMessage.key.id ?? undefined,
-        additionalNodes: buildButtonBinaryNodes(chatId),
+      // Classic list template — the nativeFlow single_select stopped
+      // rendering on current clients (relay succeeds, nothing appears).
+      const fullMessage = await sendClassicList(this.sock, chatId, {
+        title: request.title,
+        description: request.description,
+        button: request.button,
+        sections: request.sections,
       });
       this.emitOwnMessage(fullMessage);
       return fullMessage;

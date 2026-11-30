@@ -127,6 +127,66 @@ export function wrapInteractiveMessage(inner: any): any {
   }
 }
 
+/**
+ * Classic templates. `interactiveMessage` + nativeFlow stopped rendering on
+ * many clients in late 2026: relayMessage succeeds (often with an ack) but the
+ * bubble never appears. `buttonsMessage` and `listMessage` are the original
+ * WhatsApp templates and still render everywhere, with no wrapper or
+ * biz/bot binary nodes.
+ */
+function classicButtonsContent(
+  buttons: Button[],
+  header?: string,
+  body?: string,
+  footer?: string,
+): any {
+  const text = [header, body].filter((part) => part && part.trim()).join('\n\n');
+  return {
+    buttonsMessage: {
+      contentText: text,
+      headerType: 1, // EMPTY — contentText is the card body
+      buttons: buttons.map((button) => ({
+        buttonId: button.id || randomId(),
+        buttonText: { displayText: button.text },
+        type: 1, // RESPONSE
+      })),
+      ...(footer ? { footerText: footer } : {}),
+    },
+  };
+}
+
+export async function sendClassicList(
+  sock: any,
+  chatId: string,
+  request: { title?: string; description?: string; button?: string; footer?: string; sections: any[] },
+) {
+  const content = {
+    listMessage: {
+      title: request.title || 'Options',
+      description: request.description || '',
+      buttonText: request.button || 'Options',
+      listType: 1, // SINGLE_SELECT
+      sections: request.sections.map((section) => ({
+        title: section.title || '',
+        rows: (section.rows || []).map((row: any) => ({
+          title: row.title || '',
+          description: row.description || '',
+          rowId: row.rowId || randomId(),
+        })),
+      })),
+      ...(request.footer ? { footerText: request.footer } : {}),
+    },
+  };
+  const msg = proto.Message.create(content as any);
+  const fullMessage = generateWAMessageFromContent(chatId, msg, {
+    userJid: sock?.user?.id,
+  });
+  await sock.relayMessage(chatId, fullMessage.message, {
+    messageId: fullMessage.key.id,
+  });
+  return fullMessage;
+}
+
 export async function sendButtonMessage(
   sock: any,
   chatId: string,
@@ -136,6 +196,21 @@ export async function sendButtonMessage(
   body?: string,
   footer?: string,
 ) {
+  // Quick replies: use the classic template, which still renders. Mixed CTA
+  // buttons keep the interactive path (and its historical rendering caveats).
+  if (buttons.length > 0 && buttons.length <= 3 && buttons.every((b) => b.type === ButtonType.REPLY)) {
+    const msg = proto.Message.create(
+      classicButtonsContent(buttons, header, body, footer) as any,
+    );
+    const fullMessage = generateWAMessageFromContent(chatId, msg, {
+      userJid: sock?.user?.id,
+    });
+    await sock.relayMessage(chatId, fullMessage.message, {
+      messageId: fullMessage.key.id,
+    });
+    return fullMessage;
+  }
+
   const inner: any = {
     messageContextInfo: {
       deviceListMetadata: {},
@@ -177,9 +252,14 @@ export async function sendButtonMessage(
   const fullMessage = generateWAMessageFromContent(chatId, msg, {
     userJid: sock?.user?.id,
   });
+  // BUNWA_BUTTON_NODES=none is a diagnostic switch: some WhatsApp versions
+  // reject the biz/bot binary nodes outright (the message never acks). It lets
+  // us separate 'nodes are wrong' from 'interactive messages are refused'.
+  const extraNodes =
+    process.env.BUNWA_BUTTON_NODES === 'none' ? [] : buildButtonBinaryNodes(chatId);
   await sock.relayMessage(chatId, fullMessage.message, {
     messageId: fullMessage.key.id,
-    additionalNodes: buildButtonBinaryNodes(chatId),
+    ...(extraNodes.length ? { additionalNodes: extraNodes } : {}),
   });
   return fullMessage;
 }
