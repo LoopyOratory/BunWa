@@ -37,8 +37,20 @@ const stubSession = {
 
 // A stub manager whose getSessionEvents streams per session.
 const streams = new Map<string, Subject<{ event: BUNWAEvents; payload: any }>>();
+let resolvedChatMessage = false;
 const stubManager = {
   getSession: (name: string) => (name === 'bound' ? stubSession : null),
+  // The production manager is async; the media resolver must await it or it
+  // holds a Promise and `getChatMessage` is not a function.
+  getWorkingSession: async (name: string) => {
+    if (name !== 'bound') throw new Error('not working');
+    return {
+      getChatMessage: async () => {
+        resolvedChatMessage = true;
+        return null;
+      },
+    };
+  },
   getSessionEvents: (session: string) => {
     let stream = streams.get(session);
     if (!stream) {
@@ -185,6 +197,13 @@ describe('chat runtime pipeline', () => {
     await (chatRuntime as any).handleInbound('bound', message({ from: 'status@broadcast', id: 'b1' }));
     await (chatRuntime as any).handleInbound('bound', message({ body: '   ', id: 'e1' }));
     expect(calls.filter((c) => c.what === 'send')).toHaveLength(0);
+  });
+
+  test('the media resolver awaits the async working session', async () => {
+    resolvedChatMessage = false;
+    const attachment = await (chatRuntime as any).resolveAttachment('bound', 'x@c.us', 'msg-1');
+    expect(attachment).toBeNull();
+    expect(resolvedChatMessage).toBe(true);
   });
 
   test('a media-only message (empty body) is answered, not dropped', async () => {

@@ -651,7 +651,7 @@ class ChatRuntimeService {
     caption?: string,
   ): Promise<{ kind: string; text: string } | null> {
     try {
-      const whatsapp = this.manager?.getWorkingSession(session);
+      const whatsapp = await this.manager?.getWorkingSession(session);
       const message: any = await (whatsapp as any)?.getChatMessage(chatId, messageId, { downloadMedia: true });
       const media = message?.media;
       if (!media) return null;
