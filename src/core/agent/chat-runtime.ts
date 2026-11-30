@@ -676,12 +676,20 @@ class ChatRuntimeService {
       const readName = storedName || media.filename || '';
       if (!readName) return null;
       const { bytes, mimetype } = await readMediaFile(session, readName, MAX_ATTACHMENT_BYTES);
+      // The stored file is named `<id>.bin`, so the extension-inferred type is
+      // application/octet-stream. WhatsApp's own media.mimetype is authoritative
+      // (voice notes are audio/ogg; codecs=opus) — without it every voice note
+      // fell through to the document reader and was rejected as unsupported.
+      const effectiveMime = (media.mimetype as string | undefined)?.trim() || mimetype;
       // One reader for every attachment type: it routes by mimetype (audio
       // through the stt role, images through vision, documents through
-      // extraction). A caption travel with the image/document prompt.
-      const input: AttachmentInput = { bytes, mimetype, filename: media.filename || readName, caption };
+      // extraction). A caption travels with the image/document prompt.
+      const input: AttachmentInput = { bytes, mimetype: effectiveMime, filename: media.filename || readName, caption };
       const settings = await agentService.getVisionSettings();
       const result = await readAttachment(input, { settings });
+      this.logger.info?.(
+        `chat runtime: attachment ${result.kind} (${effectiveMime}) resolved for '${chatId}'`,
+      );
       if (result.kind === 'audio') return { kind: 'voice note', text: result.text };
       if (result.kind === 'image') return { kind: 'image', text: result.text };
       return { kind: 'document', text: result.text };
