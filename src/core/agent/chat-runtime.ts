@@ -86,6 +86,9 @@ const TYPING_MAX_MS = Number(process.env.BUNWA_CHAT_TYPING_MAX_MS || 15000);
 const HUMAN_ACTIVE_HAND_BACK_MINUTES = Number(process.env.BUNWA_CHAT_HAND_BACK_MINUTES || 30);
 /** How long the model may take before the reply is abandoned (ms). */
 const MODEL_TIMEOUT_MS = 45_000;
+// An attachment that cannot be fetched (expired media, a stalled Signal
+// session, a wedged download) must degrade to a note, never silence.
+const ATTACHMENT_TIMEOUT_MS = 20_000;
 /**
  * Reasoning models (beam-free, deepseek, gemini-flash) spend completion tokens
  * on hidden reasoning before the visible answer. With a small budget they stop
@@ -362,6 +365,9 @@ class ChatRuntimeService {
       return;
     }
     if (!payload.body?.trim() && !payload.hasMedia) return;
+    this.logger.info?.(
+      `chat runtime: inbound ${payload.type}${payload.hasMedia ? ' (media)' : ''} from '${chatId}'`,
+    );
     if ((this.humanActiveUntil.get(chatId) ?? 0) > this.now()) return;
 
     // Single-flight per chat: while replying, keep only the newest message.
@@ -401,9 +407,19 @@ class ChatRuntimeService {
     let effectiveBody = inbound.body;
     let customerTurns = 1;
     if (inbound.hasMedia) {
-      const attachment = await (this.resolveAttachmentImpl
-        ? this.resolveAttachmentImpl(session, chatId, inbound.id, inbound.body)
-        : this.resolveAttachment(session, chatId, inbound.id, inbound.body));
+      const attachment = await Promise.race([
+        this.resolveAttachmentImpl
+          ? this.resolveAttachmentImpl(session, chatId, inbound.id, inbound.body)
+          : this.resolveAttachment(session, chatId, inbound.id, inbound.body),
+        new Promise<null>((resolve) =>
+          setTimeout(() => {
+            this.logger.warn?.(
+              `chat runtime: attachment resolution timed out for '${chatId}' — answering with a note`,
+            );
+            resolve(null);
+          }, ATTACHMENT_TIMEOUT_MS),
+        ),
+      ]);
       if (attachment?.text?.trim()) {
         effectiveBody = `${inbound.body?.trim() ? `${inbound.body.trim()}\n` : ''}[customer sent ${attachment.kind}: ${attachment.text.trim()}]`;
       } else {
