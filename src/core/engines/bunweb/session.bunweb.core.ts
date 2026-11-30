@@ -6,6 +6,7 @@ import makeWASocket, {
   DisconnectReason,
   downloadMediaMessage,
   extractMessageContent,
+  fetchLatestWaWebVersion,
   generateMessageIDV2,
   generateWAMessageFromContent,
   getAggregateVotesInPollMessage,
@@ -292,6 +293,27 @@ export const BaileysEvents = {
   GROUPS_UPSERT: 'groups.upsert',
   PRESENCE_UPDATE: 'presence.update',
 };
+
+/**
+ * Baileys ships a bundled WhatsApp Web version that ages quickly, and WhatsApp
+ * is stricter with companions that present a stale one. Resolve the current
+ * version once per process; a slow or failed lookup must never delay a session,
+ * so races a 5s timeout and falls back to the client default.
+ */
+let waWebVersionPromise: Promise<[number, number, number] | null> | undefined;
+function resolveWaWebVersion(): Promise<[number, number, number] | null> {
+  if (!waWebVersionPromise) {
+    waWebVersionPromise = Promise.race([
+      fetchLatestWaWebVersion().then(({ version }) =>
+        Array.isArray(version) && version.length === 3
+          ? (version as [number, number, number])
+          : null,
+      ),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 5_000)),
+    ]).catch(() => null);
+  }
+  return waWebVersionPromise;
+}
 
 const PresenceStatuses = {
   unavailable: BUNWAPresenceStatus.OFFLINE,
@@ -650,10 +672,20 @@ export class WhatsappSessionBunWebCore extends WhatsappSession {
     }
     const { state, saveCreds } = this.authBUNWEBStore;
     const agents = this.makeProxyAgents();
-    const socketConfig: SocketConfig = this.getSocketConfig(
-      agents,
-      state,
-    ) as SocketConfig;
+    const waVersion = await resolveWaWebVersion();
+    const socketConfig: SocketConfig = {
+      ...this.getSocketConfig(agents, state),
+      ...(waVersion ? { version: waVersion } : {}),
+    } as SocketConfig;
+    if (waVersion) {
+      this.logger.info(
+        `Using WhatsApp Web version ${waVersion.join('.')}`,
+      );
+    } else {
+      this.logger.warn(
+        'Could not resolve the latest WhatsApp Web version; using the client default',
+      );
+    }
     const sock = makeWASocket(socketConfig);
     sock.ev.on('creds.update', saveCreds);
     return sock;
