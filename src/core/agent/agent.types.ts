@@ -266,6 +266,8 @@ export interface UpdateModelSettingsInput {
 }
 
 export interface ModelProbeResult {
+  /** Which model role this probe belongs to (chat, voice, ...). */
+  role?: string;
   served: 'primary' | 'fallback';
   model: string;
   ok: boolean;

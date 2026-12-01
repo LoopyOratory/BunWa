@@ -280,8 +280,13 @@ export class AgentService {
   }
 
   async testModelSettings(): Promise<ModelProbeResult[]> {
-    const settings = await (await getStore()).getModelSettingsSecrets();
-    return probeModelSettings(settings);
+    // The dashboard's Test button must probe what the runtime actually uses.
+    // It used to read the legacy single-model row, which the role migration
+    // left empty, so a healthy install reported "No primary model is set."
+    const store = await getStore();
+    const chat = await store.getModelRoleSettingsSecrets('chat');
+    const results = await probeModelSettings({ ...chat, id: 'chat' });
+    return results.map((result) => ({ ...result, role: 'chat' }));
   }
 
   async listModelRoleSettings(): Promise<ModelRoleSettings[]> {
