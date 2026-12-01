@@ -12,6 +12,7 @@ import { isClientFacingError } from '../core/exceptions';
 import { getChatMessagesViaEngine } from './chats.routes';
 import { redactWireSecrets } from '../core/utils/redact';
 import { resolveUploadRefs } from '../core/uploads/resolve-upload-refs';
+import { validatePoll, validateButtons, validateList } from '../common/validation/chat-limits';
 
 // Get session name from body for policy enforcement. `validatedBody` is set
 // by policiesMiddleware for scoped principals (before route body middleware
@@ -60,7 +61,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendText',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "text"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -79,7 +80,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendImage',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "file"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -103,7 +104,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendFile',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "file"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -127,7 +128,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendVoice',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "file"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -150,7 +151,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendVideo',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "file"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -174,7 +175,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendLocation',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "latitude", "longitude"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -191,10 +192,12 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendPoll',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "poll"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
+      const invalid = validatePoll(body.poll);
+      if (invalid) return c.json({ statusCode: 400, message: invalid }, 400);
       const result = await sendAndAudit(body.session, 'sendPoll', () => (session as any).sendPoll({
         session: body.session,
         chatId: body.chatId,
@@ -206,7 +209,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendPollVote',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "pollMessageId", "votes"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -222,7 +225,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendContactVcard',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "contacts"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -237,7 +240,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendLinkPreview',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "url"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -253,7 +256,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/send/link-custom-preview',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "text", "preview"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -283,10 +286,12 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendButtons',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "buttons"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
+      const invalid = validateButtons(body.buttons);
+      if (invalid) return c.json({ statusCode: 400, message: invalid }, 400);
       try {
         const result = await sendAndAudit(body.session, 'sendButtons', () => (session as any).sendButtons({
           session: body.session,
@@ -312,10 +317,12 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendList',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "sections"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
+      const invalid = validateList(body.sections);
+      if (invalid) return c.json({ statusCode: 400, message: invalid }, 400);
       try {
         const result = await sendAndAudit(body.session, 'sendList', () => (session as any).sendList?.(body));
         return c.json(result);
@@ -330,7 +337,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/send/buttons/reply',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "selectedButtonID"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -350,7 +357,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/forwardMessage',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "messageId"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -365,7 +372,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/sendSeen',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "messageId"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -379,7 +386,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/startTyping',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -393,7 +400,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/stopTyping',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -407,7 +414,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.put('/reaction',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "messageId"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -430,7 +437,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.put('/star',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "messageId"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -453,7 +460,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
 
   router.post('/reply',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId", "messageId", "text"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');
@@ -531,7 +538,7 @@ export function createChattingRouter(): Hono<{ Variables: { session: any; body: 
   // ===== OpenWA parity: sticker send (image/webp via sendFile) =====
   router.post('/sendSticker',
     policiesMiddleware(CanSession(Action.Send, FromBodySession)),
-    getSessionFromBody(),
+    getSessionFromBody(["chatId"]),
     async (c) => {
       const session = c.get('session');
       const body = c.get('body');

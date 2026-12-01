@@ -203,7 +203,7 @@ describe('BUNWEB send-target resolution', () => {
     const session = makeSession();
     const error = await session.resolveSendTarget('ab').catch((e) => e);
     expect(error).toBeInstanceOf(UnprocessableEntityException);
-    expect(error.message).toContain('not a valid WhatsApp username');
+    expect(error.message).toContain('valid WhatsApp username');
     expect(error.message).toContain('3 to 35 letters, digits, periods or underscores');
   });
 
@@ -385,7 +385,7 @@ describe('BUNWEB checkNumberStatus with a username', () => {
     const session = makeSession();
     const error = await session.checkNumberStatus({ phone: '@a!' }).catch((e) => e);
     expect(error).toBeInstanceOf(UnprocessableEntityException);
-    expect(error.message).toContain('not a valid WhatsApp username');
+    expect(error.message).toContain('valid WhatsApp username');
   });
 });
 

@@ -16,9 +16,24 @@ import {
  * guard let a disconnected session reach the engine, where the failure
  * surfaced as an opaque 500.
  */
-export function getSessionFromBody() {
+export function getSessionFromBody(required: string[] = []) {
   return async (c: any, next: any) => {
     const body = await c.req.json();
+    // Validate the shape before touching the session: a missing chatId/text
+    // used to reach the engine as undefined and surface as a bare 500.
+    const missing = required.filter((field) => {
+      const value = body?.[field];
+      if (value === undefined || value === null) return true;
+      if (typeof value === 'string' && !value.trim()) return true;
+      if (Array.isArray(value) && value.length === 0) return true;
+      return false;
+    });
+    if (missing.length) {
+      return c.json(
+        { statusCode: 400, message: `Missing required field(s): ${missing.join(', ')}` },
+        400,
+      );
+    }
     const sessionName = body.session;
     if (!sessionName) {
       return c.json({ statusCode: 400, message: 'Session name required in body' }, 400);

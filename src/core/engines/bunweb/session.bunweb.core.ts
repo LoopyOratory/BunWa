@@ -1574,7 +1574,7 @@ export class WhatsappSessionBunWebCore extends WhatsappSession {
     const handle = usernameHandle(chatId).toLowerCase();
     if (!isValidWhatsAppUsername(handle)) {
       throw new UnprocessableEntityException(
-        `'${chatId}' is not a valid WhatsApp username. Usernames are 3 to 35 letters, digits, periods or underscores.`,
+        `'${chatId}' is neither a valid chat id nor a valid WhatsApp username. Use <phone>@c.us, <id>@lid, <id>@g.us, or a username (3 to 35 letters, digits, periods or underscores).`,
       );
     }
     const lookup = await this.lookupUsername(handle);
