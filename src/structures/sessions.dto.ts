@@ -119,6 +119,9 @@ export class MeInfo {
   lid?: string;
   jid?: string;
   pushName?: string;
+  /** WhatsApp Business accounts don't expose calling on WhatsApp Web. */
+  isBusiness?: boolean;
+  isEnterprise?: boolean;
 }
 
 export class SessionDTO {

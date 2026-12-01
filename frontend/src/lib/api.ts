@@ -2,7 +2,7 @@ export interface Session {
   name: string
   status: "STOPPED" | "STARTING" | "WORKING" | "SCAN_QR_CODE" | "FAILED"
   config: Record<string, any>
-  me?: { id: string; pushName?: string }
+  me?: { id: string; pushName?: string; isBusiness?: boolean; isEnterprise?: boolean }
   presence?: any
   timestamps?: { activity: number }
 }

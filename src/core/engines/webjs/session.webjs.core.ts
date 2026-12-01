@@ -214,6 +214,8 @@ export class WhatsappSessionWebJs extends WhatsappSession {
   private presences = new Map<string, string>();
   private qr: QR = new QR();
   private meInfo: MeInfo | null = null;
+  /** Whether the account type (personal vs Business) has been probed. */
+  private businessChecked = false;
   private profilePicture: TtlCache<string | null> = new TtlCache({ stdTtl: 24 * 60 * 60 });
   private readyReconcileTimer: ReturnType<typeof setTimeout> | null = null;
   private readyReconcileStartedAt = 0;
@@ -227,6 +229,13 @@ export class WhatsappSessionWebJs extends WhatsappSession {
   private seenMessageIds = new TtlCache<boolean>({ stdTtl: 300, checkperiod: 60 });
   private authTimeout?: number;
   private calls: WebJSCallController | null = null;
+  /**
+   * The call event fires while the phone is still ringing, but the controller's
+   * active() reads CallCollection.lastActiveCall and hides state 0. Track the
+   * offer here so the inbound watcher can see (and accept) a ringing call.
+   */
+  private pendingIncomingCall: CallInfo | null = null;
+  private pendingIncomingAt = 0;
 
   // RxJS Subjects for bridging whatsapp-web.js events → WAHA event observables
   private eventSubjects: Map<BUNWAEvents, Subject<any>> = new Map();
@@ -280,14 +289,10 @@ export class WhatsappSessionWebJs extends WhatsappSession {
       '--disable-dev-shm-usage',
       '--disable-accelerated-2d-canvas',
       '--no-first-run',
-      '--no-zygote',
-      '--single-process',
       '--disable-gpu',
       '--disable-extensions',
       '--disable-sync',
       // Additional memory optimizations (verified: ~150-300MB savings)
-      '--disable-background-networking',
-      '--disable-background-timer-throttling',
       '--disable-client-side-phishing-detection',
       '--disable-renderer-backgrounding',
       '--disable-site-isolation-trials',
@@ -349,6 +354,10 @@ export class WhatsappSessionWebJs extends WhatsappSession {
     }
 
     this.client = new Client({
+      // whatsapp-web.js defaults to Chrome/101 on macOS 10.14. WhatsApp Web
+      // reads that UA as too old for calls and shows "Your browser doesn't
+      // support calling". Present a current desktop Chrome instead.
+      userAgent: false as any,
       authStrategy: new LocalAuth({
         clientId: this.name,
         dataPath: path.resolve(WEBJS_SESSIONS_DIR),
@@ -364,11 +373,19 @@ export class WhatsappSessionWebJs extends WhatsappSession {
           }
         : {}),
       puppeteer: {
-        headless: true,
+        headless: process.env.WEBJS_HEADLESS === '0' ? false : true,
         args: puppeteerArgs,
         // Puppeteer's headless defaults include --mute-audio, which silences
         // WhatsApp's remote call audio before it reaches wa_out.
-        ignoreDefaultArgs: ['--mute-audio'],
+        ignoreDefaultArgs: [
+          // Puppeteer adds these by default. They keep the page "light" but
+          // also starve WhatsApp's call signalling, so calls are never offered.
+          '--mute-audio',
+          '--enable-automation',
+          '--disable-background-networking',
+          '--disable-background-timer-throttling',
+          '--disable-backgrounding-occluded-windows',
+        ],
         executablePath: getBrowserExecutablePath(),
       },
       ...(this.authTimeout ? { authTimeoutMs: this.authTimeout } : {}),
@@ -520,6 +537,22 @@ export class WhatsappSessionWebJs extends WhatsappSession {
     // tracked by the call controller and the REST/MCP surface.
     this.client.on('call', (call: any) => {
       try {
+        this.logger.info(
+          { id: call?.id, from: call?.from, fromMe: !!call?.fromMe, video: !!call?.isVideo, canHandleLocally: call?.canHandleLocally, webClientShouldHandle: call?.webClientShouldHandle },
+          'incoming call event',
+        );
+        if (call && !call.fromMe) {
+          this.pendingIncomingCall = {
+            id: call.id,
+            peerJid: call.from,
+            isVideo: !!call.isVideo,
+            isGroup: !!call.isGroup,
+            outgoing: false,
+            offerTime: call.timestamp,
+            connected: false,
+          };
+          this.pendingIncomingAt = Date.now();
+        }
         this.getEventSubject(BUNWAEvents.CALL_RECEIVED).next({
           id: call?.id,
           from: call?.from,
@@ -618,6 +651,7 @@ export class WhatsappSessionWebJs extends WhatsappSession {
       this.qr = new QR();
       this.presences.clear();
       this.meInfo = null;
+      this.businessChecked = false;
       this.status = BUNWASessionStatus.STOPPED;
       // Media storage is built per session; closing it releases the expiry
       // sweeper (BUNWEB already did this).
@@ -639,6 +673,7 @@ export class WhatsappSessionWebJs extends WhatsappSession {
   private markReady(): void {
     this.clearReadyReconcile();
     this.populateMeInfo();
+    void this.detectBusinessAccount();
     this.status = BUNWASessionStatus.WORKING;
     this.maintainPresenceOnline();
   }
@@ -673,6 +708,34 @@ export class WhatsappSessionWebJs extends WhatsappSession {
       id: info?.wid?._serialized || '',
       pushName: info?.pushname || '',
     };
+  }
+
+  /**
+   * Detect whether this is a WhatsApp Business account. WhatsApp Web does not
+   * expose its call stack for Business accounts, so the session must not
+   * advertise calling. The contact record for our own JID carries the flag.
+   */
+  private async detectBusinessAccount(): Promise<void> {
+    if (this.businessChecked || !this.client?.info?.wid?._serialized) return;
+    this.businessChecked = true;
+    const id = this.client.info.wid._serialized;
+    try {
+      const contact = await this.client.getContactById(id);
+      if (!this.meInfo) return;
+      if (typeof (contact as any)?.isBusiness === 'boolean') {
+        this.meInfo.isBusiness = (contact as any).isBusiness === true;
+        this.meInfo.isEnterprise = (contact as any).isEnterprise === true;
+      }
+      this.logger.info(
+        { id, isBusiness: this.meInfo.isBusiness, isEnterprise: this.meInfo.isEnterprise },
+        'WEBJS account type detected',
+      );
+    } catch (err) {
+      // Retry on the next status read; a transient page failure must not
+      // permanently label a Business account as personal.
+      this.businessChecked = false;
+      this.logger.warn({ err }, 'Could not detect the WEBJS account type');
+    }
   }
 
   // ------------------------------------------------------------------
@@ -752,6 +815,10 @@ export class WhatsappSessionWebJs extends WhatsappSession {
   }
 
   async getEngineInfo(): Promise<any> {
+    // The API is the first place a client asks what this session can do, so
+    // probe the account type now rather than waiting for a status refresh.
+    if (!this.businessChecked) await this.detectBusinessAccount();
+    const isBusiness = this.meInfo?.isBusiness === true;
     return {
       engine: BUNWAEngine.WEBJS,
       capabilities: {
@@ -768,9 +835,11 @@ export class WhatsappSessionWebJs extends WhatsappSession {
         status: false,
         presence: true,
         lid: false,
-        calls: true,
+        // WhatsApp Web does not expose the call stack for Business accounts.
+        calls: !isBusiness,
         mediaStorage: true,
       },
+      ...(isBusiness ? { callSupportReason: 'whatsapp_business' } : {}),
     };
   }
 
@@ -1458,7 +1527,18 @@ export class WhatsappSessionWebJs extends WhatsappSession {
 
   async getActiveCall(): Promise<CallInfo | null> {
     if (!this.calls) return null;
-    return this.calls.active();
+    const active = await this.calls.active();
+    if (active) {
+      this.pendingIncomingCall = null;
+      return active;
+    }
+    // A ringing offer is not "ongoing" yet. Keep returning it for 90s so the
+    // inbound watcher can accept it before the caller gives up.
+    if (this.pendingIncomingCall && Date.now() - this.pendingIncomingAt < 90_000) {
+      return this.pendingIncomingCall;
+    }
+    this.pendingIncomingCall = null;
+    return null;
   }
 
   async callDiagnostics(): Promise<Record<string, any>> {
@@ -1468,7 +1548,9 @@ export class WhatsappSessionWebJs extends WhatsappSession {
 
   async acceptCall(callId: string, video = false, injectAudio = true): Promise<boolean> {
     if (!this.calls) throw new Error('WhatsApp Web calls are not available for this session');
-    return this.calls.accept(callId, video, injectAudio);
+    const accepted = await this.calls.accept(callId, video, injectAudio);
+    this.pendingIncomingCall = null;
+    return accepted;
   }
 
   async playCallAudio(base64: string): Promise<number> {
@@ -1484,6 +1566,7 @@ export class WhatsappSessionWebJs extends WhatsappSession {
   async rejectCall(_from: string, id: string): Promise<void> {
     if (!this.calls) throw new Error('WhatsApp Web calls are not available for this session');
     await this.calls.reject();
+    this.pendingIncomingCall = null;
   }
 
   // ------------------------------------------------------------------

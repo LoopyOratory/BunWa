@@ -173,6 +173,18 @@ export function SessionDetailDialog({ session, open, onOpenChange }: Props) {
           <DetailRow label="Engine">
             <EngineBadge engine={session.config?.engine} />
           </DetailRow>
+          {session.me?.isBusiness && session.config?.engine === "WEBJS" && (
+            <div className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+              <Phone className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
+              <div>
+                <p className="font-medium">Calls aren't supported on WhatsApp Business.</p>
+                <p className="mt-1 opacity-80">
+                  WhatsApp Web doesn't expose calling for business accounts. Use a personal
+                  WhatsApp number or the WhatsApp Business Calling API.
+                </p>
+              </div>
+            </div>
+          )}
           {session.timestamps?.activity && (
             <DetailRow label="Last activity">
               <span className="text-xs text-muted-foreground">

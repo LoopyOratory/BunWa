@@ -36,6 +36,26 @@ export function createCallsRouter(): Hono<{ Variables: { session: any; body: any
     );
   };
 
+  /**
+   * WhatsApp Web does not expose calling for WhatsApp Business accounts, so
+   * fail with a clear reason instead of letting the call return null/false.
+   */
+  const businessCallingBlocked = (c: any, session: any) => {
+    const me = session?.getSessionMeInfo?.();
+    if (me?.isBusiness === true) {
+      return c.json(
+        {
+          error:
+            "Calls aren't supported on WhatsApp Business in WhatsApp Web. " +
+            'Use a personal WhatsApp number or the WhatsApp Business Calling API.',
+          reason: 'whatsapp_business',
+        },
+        409,
+      );
+    }
+    return null;
+  };
+
   router.post('/:session/calls/reject',
     policiesMiddleware(CanSession(Action.Send, FromParam('session'))),
     workingSessionResolver(),
@@ -60,6 +80,8 @@ export function createCallsRouter(): Hono<{ Variables: { session: any; body: any
       if (!body.chatId) return c.json({ error: 'chatId is required' }, 400);
       const blocked = webjsOnly(c, session, ['startCall']);
       if (blocked) return blocked;
+      const businessBlocked = businessCallingBlocked(c, session);
+      if (businessBlocked) return businessBlocked;
       try {
         const call = await (session as any).startCall(body.chatId, {
           video: !!body.video,
@@ -136,6 +158,8 @@ export function createCallsRouter(): Hono<{ Variables: { session: any; body: any
       if (!body.callId) return c.json({ error: 'callId is required' }, 400);
       const blocked = webjsOnly(c, session, ['acceptCall']);
       if (blocked) return blocked;
+      const businessBlocked = businessCallingBlocked(c, session);
+      if (businessBlocked) return businessBlocked;
       try {
         const result = await (session as any).acceptCall(
           body.callId,

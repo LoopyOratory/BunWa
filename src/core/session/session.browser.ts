@@ -34,9 +34,30 @@ export function getBrowserExecutablePath(): string {
     return override;
   }
 
-  // Prefer the headless shell binary — it uses ~half the memory of full
-  // Chrome (209 MB vs 376 MB) and starts 2x faster. Fall back to regular
-  // Chrome if the shell binary is not available.
+  // Prefer a full Chrome/Chromium build. The headless shell is lighter, but it
+  // does not expose WhatsApp's VoIP stack (getVoipStackInterface() stays null),
+  // so calls are never offered to the companion. Use the shell only as a last
+  // resort when no full browser exists.
+  const fullCandidates: string[] = [];
+  try {
+    const cacheDir = process.env.HOME ? `${process.env.HOME}/.cache/ms-playwright` : '';
+    if (cacheDir && fs.existsSync(cacheDir)) {
+      for (const entry of fs.readdirSync(cacheDir)) {
+        if (!entry.startsWith('chromium-') || entry.startsWith('chromium_headless_shell-')) continue;
+        const chromePath = `${cacheDir}/${entry}/chrome-linux64/chrome`;
+        if (fs.existsSync(chromePath)) fullCandidates.push(chromePath);
+      }
+    }
+  } catch {
+    // ignore
+  }
+  const fullPaths = BROWSER_PATHS[process.platform] ?? BROWSER_PATHS['linux'];
+  fullCandidates.push(...fullPaths);
+  for (const p of fullCandidates) {
+    if (fs.existsSync(p)) return p;
+  }
+
+  // Fall back to the light headless shell.
   const shellCandidates = [];
   try {
     const cacheDir = process.env.HOME ? `${process.env.HOME}/.cache/ms-playwright` : '';

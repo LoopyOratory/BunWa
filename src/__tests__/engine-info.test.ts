@@ -48,4 +48,14 @@ describe('engine capability map', () => {
       lid: false,
     });
   });
+
+  it('WEBJS reports calls as unavailable for a WhatsApp Business account', async () => {
+    const session: any = new WhatsappSessionWebJs({ ...baseConfig, name: 'caps-webjs-business' });
+    session.meInfo = { id: '233209933350@c.us', isBusiness: true, isEnterprise: false };
+    session.businessChecked = true;
+    const info = await session.getEngineInfo();
+    expect(info.engine).toBe('WEBJS');
+    expect(info.capabilities.calls).toBe(false);
+    expect(info.callSupportReason).toBe('whatsapp_business');
+  });
 });
