@@ -310,6 +310,15 @@ async function main(): Promise<void> {
     process.exit(2);
   }
 
+  // The recorder writes call turns to the dashboard when an agent id is set;
+  // without one its methods are no-ops, but it must always exist — the live
+  // transcript handlers call recorder.caller/reply unconditionally.
+  const recorder = new RuntimeRecorder({
+    baseUrl: env.baseUrl,
+    apiKey: env.apiKey,
+    agentId: env.agentId,
+  });
+
 
   // With BUNWA_AGENT_ID set, heartbeat "this agent is on a call" every 5 s.
   // The server prunes the state 15 s after a missed beat, so a crash never
