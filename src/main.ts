@@ -200,7 +200,7 @@ async function bootstrap() {
   // takes effect without a restart.
   const chatRuntimeRefresh = setInterval(() => {
     void chatRuntime.start().catch(() => {});
-  }, 15_000);
+  }, 5_000);
   chatRuntimeRefresh.unref?.();
 
   const app = new Hono();
@@ -484,6 +484,20 @@ async function bootstrap() {
   shutdownService.setShutdownCallback(async () => {
     log.info('Shutting down gracefully...');
     server.stop();
+
+    // Stop every live engine before the process dies. WEBJS keeps its WhatsApp
+    // credentials in Chrome's LocalAuth profile; killing Chrome with the process
+    // can leave that profile unflushed and the next boot asks for a QR again.
+    try {
+      const sessions = await sessionManager.getSessions(true);
+      await Promise.race([
+        Promise.allSettled(sessions.map((s) => sessionManager.stop(s.name))),
+        new Promise((resolve) => setTimeout(resolve, 15_000)),
+      ]);
+      log.info('All sessions stopped');
+    } catch (err) {
+      log.warn({ err }, 'Failed to stop sessions during shutdown');
+    }
   });
   shutdownService.setReadyCheck(() => true);
   shutdownService.registerSignals();

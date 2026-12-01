@@ -153,6 +153,12 @@ class ChatRuntimeService {
 
   /** Live subscriptions: session -> unsubscribe. */
   private subscriptions = new Map<string, () => void>();
+  /**
+   * The session object each subscription was attached to. SessionManager.start()
+   * builds a fresh engine object for every start, so a subscription made before
+   * a pairing/restart points at the old object and never sees messages again.
+   */
+  private subscribedSession = new Map<string, unknown>();
   /** Chats where a human replied recently: chatId -> humanActiveUntil (ms). */
   private humanActiveUntil = new Map<string, number>();
   /** Message ids this runtime sent, so its own echoes are not mistaken for human replies. */
@@ -214,23 +220,33 @@ class ChatRuntimeService {
 
     // Subscribe new sessions, drop gone ones.
     for (const session of bound.keys()) {
-      if (this.subscriptions.has(session)) continue;
+      let current: unknown;
       // A stopped/not-yet-started session has no event stream yet; subscribing
       // here would latch onto an empty observable forever. Skip it and let the
-      // periodic refresh pick it up once it is running.
+      // periodic refresh pick it up once the manager has a live object.
       try {
-        this.manager.getSession(session);
+        current = this.manager.getSession(session);
       } catch {
         continue;
       }
+      const existing = this.subscriptions.get(session);
+      if (existing && this.subscribedSession.get(session) === current) continue;
+      if (existing) {
+        existing();
+        this.subscriptions.delete(session);
+        this.subscribedSession.delete(session);
+        this.logger.info?.(`chat runtime: session '${session}' restarted — resubscribing`);
+      }
       const unsubscribe = this.subscribeSession(session);
       this.subscriptions.set(session, unsubscribe);
+      this.subscribedSession.set(session, current);
       this.logger.info?.(`chat runtime: listening for inbound messages on session '${session}'`);
     }
     for (const [session, unsubscribe] of this.subscriptions) {
       if (!bound.has(session)) {
         unsubscribe();
         this.subscriptions.delete(session);
+        this.subscribedSession.delete(session);
         this.logger.info?.(`chat runtime: no agent bound to '${session}', unsubscribed`);
       }
     }

@@ -3,6 +3,7 @@ import { container } from 'tsyringe';
 import { apiKeyAuthMiddleware } from '../middleware/api-key-auth';
 import { policiesMiddleware, CanSession, CanServer, Action, FromParam } from '../middleware/policies';
 import { SessionManager } from '../core/manager.core';
+import { chatRuntime } from '../core/agent/chat-runtime';
 import { redactSessionSecrets } from '../core/api-keys/rest-api-keys';
 import { BadRequestException, NotFoundException } from '../core/exceptions';
 import pino from 'pino';
@@ -136,6 +137,10 @@ export function createSessionsRouter(): Hono {
 
       try {
         const result = await manager.start(sessionName);
+        // start() builds a fresh engine object; re-point the agent runtime at it
+        // now instead of waiting for the periodic refresh, or the first inbound
+        // message after pairing is answered by nobody.
+        void chatRuntime.start().catch(() => {});
         return c.json({
           name: sessionName,
           // The stored config carries sealed API keys, and its `_status` field
