@@ -172,9 +172,9 @@ describe('chat runtime pipeline', () => {
 
     const order = calls.map((c) => c.what);
     expect(order.indexOf('read')).toBe(0);
-    expect(order.indexOf('typing on')).toBe(1);
-    expect(order.indexOf('held')).toBeGreaterThan(1);
-    expect(order.indexOf('typing off')).toBeGreaterThan(order.indexOf('held'));
+    expect(order.indexOf('typing on')).toBeGreaterThan(order.indexOf('read'));
+    expect(order.indexOf('typing on')).toBeGreaterThan(order.indexOf('held'));
+    expect(order.indexOf('typing off')).toBeGreaterThan(order.indexOf('typing on'));
     expect(order.indexOf('send')).toBe(order.length - 1);
     expect(calls.find((c) => c.what === 'send')?.value).toBe('Delivery to Accra is fifteen cedis.');
   });
@@ -182,12 +182,14 @@ describe('chat runtime pipeline', () => {
   test('typing hold comes from the random source (5.01-15.00 s by default)', async () => {
     calls.length = 0;
     await (chatRuntime as any).answer('bound', '233555000222@c.us', message());
-    expect(typingMs).toBe(7000);
-    // Bounds sanity: the default source draws uniformly inside the window.
-    const envMin = Number(process.env.BUNWA_CHAT_TYPING_MIN_MS || 5010);
-    const envMax = Number(process.env.BUNWA_CHAT_TYPING_MAX_MS || 15000);
-    expect(envMin).toBeGreaterThanOrEqual(5010);
-    expect(envMax).toBeLessThanOrEqual(15000);
+    const holds = calls
+      .filter((c) => c.what === 'held')
+      .map((c) => Number(String(c.value).replace('ms', '')));
+    expect(holds).toContain(7000);
+    // Bounds sanity: the human pacing window is longer than the old 5-15 s one.
+    const envMin = Number(process.env.BUNWA_CHAT_TYPING_MIN_MS || 8000);
+    const envMax = Number(process.env.BUNWA_CHAT_TYPING_MAX_MS || 22000);
+    expect(envMin).toBeGreaterThanOrEqual(5000);
     expect(envMax).toBeGreaterThan(envMin);
   });
 
@@ -358,9 +360,9 @@ describe('chat runtime pipeline', () => {
     modelResponses.push({ status: 200, content: 'first reply' });
     modelResponses.push({ status: 200, content: 'second reply' });
 
-    const first = (chatRuntime as any).answer('bound', '233555000555@c.us', message({ body: 'first question' }));
+    const first = (chatRuntime as any).handleInbound('bound', message({ body: 'first question', from: '233555000555@c.us' }));
     // While the pipeline is in flight, a second message is queued (coalesced).
-    await (chatRuntime as any).handleInbound('bound', message({ body: 'second question' }));
+    await (chatRuntime as any).handleInbound('bound', message({ body: 'second question', from: '233555000555@c.us' }));
     await first;
 
     const sends = calls.filter((c) => c.what === 'send').map((c) => c.value);

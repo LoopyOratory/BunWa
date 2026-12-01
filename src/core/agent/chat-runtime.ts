@@ -76,6 +76,7 @@ import { RuntimeRecorder } from './runtime-recorder';
 import { readAttachment, MAX_ATTACHMENT_BYTES, type AttachmentInput } from './attachment-reader';
 import { readMediaFile } from '../../mcp/tools/media.tools';
 import { synthesizeSpeech } from './tts';
+import { humanizeConfig, readDelayMs, sendPauseMs, typingMsForReply } from './humanize';
 import type { Agent, ModelSettingsSecrets } from './agent.types';
 import { BUNWAPresenceStatus, BUNWAEvents } from '../../structures/enums.dto';
 
@@ -141,6 +142,8 @@ class ChatRuntimeService {
   private now: () => number = () => Date.now();
   private sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms));
   private randomTypingMs: () => number = () => TYPING_MIN_MS + Math.random() * Math.max(0, TYPING_MAX_MS - TYPING_MIN_MS);
+  /** True when a test injected a typing duration; production uses humanize. */
+  private typingOverride = false;
   private fetchImpl: typeof fetch = fetch;
   private resolveAgentIdImpl?: (session: string) => Promise<string>;
   private makeRecorderImpl?: (agentId: string, chatId: string) => RuntimeRecorder;
@@ -176,7 +179,10 @@ class ChatRuntimeService {
     this.logger = deps.logger ?? this.logger;
     if (deps.now) this.now = deps.now;
     if (deps.sleep) this.sleep = deps.sleep;
-    if (deps.randomTypingMs) this.randomTypingMs = deps.randomTypingMs;
+    if (deps.randomTypingMs) {
+      this.randomTypingMs = deps.randomTypingMs;
+      this.typingOverride = true;
+    }
     if (deps.fetchImpl) this.fetchImpl = deps.fetchImpl;
     else if (typeof this.fetchImpl !== 'function') this.fetchImpl = globalThis.fetch;
     if (deps.resolveAgentId) this.resolveAgentIdImpl = deps.resolveAgentId;
@@ -439,27 +445,32 @@ class ChatRuntimeService {
     // The inbound turn lands before the reply so the conversation history the
     // next turn reads from is in true chronological order.
     await recorder.caller(inbound.body || effectiveBody);
-    const typingMs = this.randomTypingMs();
-    const typingStartedAt = this.now();
+    const pace = humanizeConfig();
+    let typingMs = 0;
+    let typingStartedAt = this.now();
     try {
       // 1. Read receipt first: the customer sees the blue ticks at once.
       await this.guarded(() => whatsapp.sendSeen({ chatId, messageId: inbound.id }), 'sendSeen');
-      // 2. Typing indicator while the reply is being composed.
+      // 2. A human does not read and start typing in the same millisecond.
+      await this.sleep(readDelayMs(pace));
+      typingStartedAt = this.now();
       await this.guarded(() => whatsapp.setPresence(BUNWAPresenceStatus.TYPING, chatId), 'typing on');
 
-      // 3. Model call runs inside the typing window; the reply is ready when
-      //    both the hold and the completion are done.
-      const [reply] = await Promise.all([
-        this.composeReply(agentId, conversationId, chatId, { ...inbound, body: effectiveBody }),
-        this.sleep(typingMs),
-      ]);
+      // 3. Compose while the typing indicator is on, then hold it for a
+      //    length-aware time. Model latency counts toward the hold, so a slow
+      //    model does not add the full pause on top.
+      const reply = await this.composeReply(agentId, conversationId, chatId, { ...inbound, body: effectiveBody });
+      typingMs = this.typingOverride ? this.randomTypingMs() : typingMsForReply(reply ?? '', pace);
+      const elapsed = this.now() - typingStartedAt;
+      if (typingMs > elapsed) await this.sleep(typingMs - elapsed);
 
-      // 4. Stop typing, then send — per the spec, in that order.
+      // 4. Stop typing, wait a beat, then send — per the spec, in that order.
       await this.guarded(() => whatsapp.setPresence(BUNWAPresenceStatus.PAUSED, chatId), 'typing off');
       if (!reply) {
         await recorder.recordEvent('model.error', { chatId, reason: 'no reply composed' });
         return;
       }
+      await this.sleep(sendPauseMs(pace));
       // Delivery policy: a long reply, or a back-and-forth on an issue, goes
       // out as a voice note (Fish TTS); anything short on a fresh thread stays
       // text. A synthesis failure falls back to text — the customer is never
