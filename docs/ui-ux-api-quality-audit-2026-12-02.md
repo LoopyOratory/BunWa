@@ -51,6 +51,6 @@
 | UI accessibility | 8.5/10 | Contrast/touch/labels pass audited routes; chat and lint residuals remain. |
 | API | 8.5/10 | Good auth/policies/OpenAPI coverage/rate limits; consistent error envelope and send idempotency; durable/shared idempotency still missing. |
 | Logic | 8/10 | Core flows tested; WEBJS documents, RAG threshold and call supervision remain. |
-| Security | 6.5/10 deployed | Security headers, separate encryption secret and secret-file permissions are in place; weak dashboard password, no TLS and unofficial engines remain. |
+| Security | 7/10 deployed | Security headers, separate encryption secret, rotated dashboard password and secret-file permissions are in place; weak TLS/unofficial-engine/prompt-boundary gaps and 9 residual dependency advisories remain. |
 
 **Overall: ~8/10, not 10/10.** A 10/10 claim would require closing the residual issues above and adding automated accessibility, API contract and e2e gates.
