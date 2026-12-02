@@ -47,7 +47,8 @@ const fakeApi = {
     calls.pictures.push(id)
     return `http://test.invalid/${id}`
   },
-  getMessages: (_session: string, chatId: string, _limit = 50, offset = 0) => {
+  getMessages: (_session: string, chatId: string, limit = 50, offset = 0) => {
+    void limit
     const reply = deferred<unknown[]>()
     calls.messages.push({ chatId, offset, reply })
     return reply.promise

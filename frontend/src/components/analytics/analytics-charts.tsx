@@ -343,6 +343,27 @@ function RankedBars({
   )
 }
 
+function CategoricalTick({
+  x,
+  y,
+  payload,
+}: {
+  x?: number
+  y?: number
+  payload?: { value?: string }
+}) {
+  const value = String(payload?.value ?? "")
+  const label = value.length > 32 ? `${value.slice(0, 31)}…` : value
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <title>{value}</title>
+      <text x={-6} y={0} dy={3} textAnchor="end" fill="var(--muted-foreground)" fontSize={11}>
+        {label}
+      </text>
+    </g>
+  )
+}
+
 const rankedHeight = (n: number) => Math.max(120, n * 34 + 30)
 
 /* ── Sessions compared: grouped bars per session ───────────────────────── */
@@ -424,7 +445,7 @@ export function FailureReasons({ data }: { data: AnalyticsData }) {
           <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 12, bottom: 0, left: 0 }} barCategoryGap="22%">
             <CartesianGrid horizontal={false} stroke="var(--border)" strokeOpacity={0.55} strokeDasharray="3 6" />
             <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={TICK} />
-            <YAxis type="category" dataKey="name" width={170} tickLine={false} axisLine={false} tick={TICK} />
+            <YAxis type="category" dataKey="name" width={190} tickLine={false} axisLine={false} tick={<CategoricalTick />} />
             <Tooltip content={<ChartTooltip />} cursor={{ fill: "var(--primary)", fillOpacity: 0.06 }} />
             <Bar dataKey="count" name="Failures" fill={SERIES.failed.color} maxBarSize={18} radius={[0, 4, 4, 0]} />
           </BarChart>

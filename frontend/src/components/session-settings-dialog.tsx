@@ -806,7 +806,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-full h-full sm:h-auto sm:max-w-5xl sm:max-h-[85vh] flex flex-col p-0 gap-0 rounded-none sm:rounded-xl">
+      <DialogContent className="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-full flex-col gap-0 overflow-hidden rounded-xl p-0 sm:h-auto sm:max-h-[85vh] sm:max-w-5xl">
         <DialogHeader className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 border-b shrink-0">
           <DialogTitle className="text-base sm:text-sm">Session settings: {session.name}</DialogTitle>
         </DialogHeader>
