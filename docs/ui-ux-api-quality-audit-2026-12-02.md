@@ -38,7 +38,7 @@
 3. **Idempotency is process-local**: a retry after a restart can send twice. A durable key store belongs behind a shared database for multi-instance deployments.
 4. **No automated axe/visual-regression/e2e suite**; this audit is CDP + computed-style evidence, not a permanent gate.
 5. **Known logic defects**: WEBJS inbound document misrouting; knowledge retrieval has no relevance threshold; Fish bridge has no supervisor.
-6. **Production security posture**: weak dashboard password, no TLS/reverse proxy, plaintext WhatsApp session files (permissions hardened locally). The encryption secret is now a separate value from the API key.
+6. **Production security posture**: TLS/reverse proxy is handled by the hosting layer and is excluded from this app-layer score. Remaining app-level gaps: plaintext WhatsApp session files, unofficial engines, prompt-injection boundaries and no MFA/key-rotation drill.
 7. **Mobile chat** was not part of the touch audit; dense WhatsApp-style controls may still be under 44px.
 8. **Breaking rename**: every runtime env var is now `BUNWA_*` and webhook headers are `X-BUNWA-*`; deployments that still set the old prefix or verify `X-WAHA-*` must update.
 
@@ -51,6 +51,6 @@
 | UI accessibility | 8.5/10 | Contrast/touch/labels pass audited routes; chat and lint residuals remain. |
 | API | 8.5/10 | Good auth/policies/OpenAPI coverage/rate limits; consistent error envelope and send idempotency; durable/shared idempotency still missing. |
 | Logic | 8/10 | Core flows tested; WEBJS documents, RAG threshold and call supervision remain. |
-| Security | 7/10 deployed | Security headers, separate encryption secret, rotated dashboard password and secret-file permissions are in place; weak TLS/unofficial-engine/prompt-boundary gaps and 9 residual dependency advisories remain. |
+| Security | 7.5/10 app-layer | Security headers, separate encryption secret, rotated dashboard password and secret-file permissions are in place; TLS/reverse proxy is handled by the host. Unofficial-engine/prompt-boundary gaps and 9 residual dependency advisories remain. |
 
 **Overall: ~8/10, not 10/10.** A 10/10 claim would require closing the residual issues above and adding automated accessibility, API contract and e2e gates.
