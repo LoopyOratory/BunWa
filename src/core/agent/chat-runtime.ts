@@ -77,6 +77,8 @@ import { readAttachment, MAX_ATTACHMENT_BYTES, type AttachmentInput } from './at
 import { readMediaFile } from '../../mcp/tools/media.tools';
 import { synthesizeSpeech } from './tts';
 import { humanizeConfig, readDelayMs, sendPauseMs, typingMsForReply } from './humanize';
+import { applyHandoffResult, formatHandoffMessage, isHandoffRequest, readHandoffSettings, resolveHandoffGroup } from './handoff';
+import { readChatSessions } from './chat-bindings';
 import type { Agent, ModelSettingsSecrets } from './agent.types';
 import { BUNWAPresenceStatus, BUNWAEvents } from '../../structures/enums.dto';
 
@@ -207,12 +209,10 @@ class ChatRuntimeService {
     const agents = await agentService.listAgents();
     const bound = new Map<string, Agent[]>();
     for (const agent of agents) {
-      const chat = (agent.settings as Record<string, unknown> | undefined)?.chat as
-        | { enabled?: boolean; session?: string }
-        | undefined;
-      if (!chat?.enabled || typeof chat.session !== 'string' || !chat.session.trim()) continue;
-      const session = chat.session.trim();
-      bound.set(session, [...(bound.get(session) ?? []), agent]);
+      const sessions = readChatSessions((agent.settings as Record<string, unknown> | undefined)?.chat);
+      for (const session of sessions) {
+        bound.set(session, [...(bound.get(session) ?? []), agent]);
+      }
     }
 
     // Save bound sessions for polling fallback.
@@ -424,6 +424,7 @@ class ChatRuntimeService {
           logger: this.logger,
         });
     const conversationId = await recorder.begin({ kind: 'chat', session });
+    let outcome: 'answered' | 'handoff' = 'answered';
     // Inbound media becomes text the model can reason about: images through
     // the vision model, documents through local extraction, voice notes
     // through the stt role. A failed resolution degrades to a plain note,
@@ -461,6 +462,12 @@ class ChatRuntimeService {
     // The inbound turn lands before the reply so the conversation history the
     // next turn reads from is in true chronological order.
     await recorder.caller(inbound.body || effectiveBody);
+    // A handoff is an intentional stop: notify the configured group, tell the
+    // customer a person is joining, and do not compose an AI reply over it.
+    if (await this.maybeRequestHandoff(session, chatId, inbound, agentId, whatsapp)) {
+      outcome = 'handoff';
+      return;
+    }
     const pace = humanizeConfig();
     let typingMs = 0;
     let typingStartedAt = this.now();
@@ -524,7 +531,7 @@ class ChatRuntimeService {
       const held = this.now() - typingStartedAt;
       this.inFlight.delete(chatId);
       this.logger.info?.(`chat runtime: replied in '${chatId}' after ${(held / 1000).toFixed(1)} s (typing hold ${(typingMs / 1000).toFixed(1)} s)`);
-      await recorder.end({ outcome: 'answered' });
+      await recorder.end({ outcome });
     }
   }
 
@@ -536,6 +543,80 @@ class ChatRuntimeService {
       this.logger.warn?.(`chat runtime: ${what} failed: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
+  }
+
+  /**
+   * Customer-requested handoff. The group is the durable notification channel;
+   * the dashboard is a view over the same agent settings. If the group is not
+   * provisioned yet, try once from the runtime (the same idempotent path the
+   * settings tab calls), then fall back to the normal answer rather than
+   * silently swallowing a customer request.
+   */
+  private async maybeRequestHandoff(
+    session: string,
+    chatId: string,
+    inbound: NormalizedChatMessage,
+    agentId: string,
+    whatsapp: any,
+  ): Promise<boolean> {
+    if (!agentId || !whatsapp || !isHandoffRequest(inbound.body)) return false;
+    const agent = await agentService.getAgent(agentId).catch(() => null);
+    if (!agent) return false;
+    let settings = readHandoffSettings(agent);
+    if (!settings.enabled || !settings.admins.length) return false;
+
+    if (!settings.groupId) {
+      if (!this.manager) return false;
+      const result = await resolveHandoffGroup(this.manager, agent, settings);
+      if (!result.ok || !result.groupId) {
+        this.logger.warn?.(
+          `chat runtime: handoff group is not ready for '${agentId}': ${result.error ?? 'unknown error'}`,
+        );
+        return false;
+      }
+      const updated = await agentService.updateAgent(agent.id, {
+        settings: applyHandoffResult(agent.settings, result),
+      });
+      settings = readHandoffSettings(updated ?? agent);
+      if (!settings.groupId) return false;
+    }
+
+    const message = formatHandoffMessage({
+      agentName: agent.name,
+      session,
+      customer: chatId,
+      reason: 'customer asked for a person',
+      lastMessage: inbound.body,
+    });
+    try {
+      await whatsapp.sendText({ chatId: settings.groupId, text: message });
+    } catch (error) {
+      this.logger.warn?.(
+        `chat runtime: handoff group send failed in '${chatId}': ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
+
+    this.humanActiveUntil.set(chatId, this.now() + HUMAN_ACTIVE_HAND_BACK_MINUTES * 60_000);
+    this.logger.info?.(
+      `chat runtime: handoff requested in '${chatId}' — posted to '${settings.groupId}' and paused auto-replies`,
+    );
+    await this.guarded(
+      () =>
+        whatsapp.sendText({
+          chatId,
+          text: 'I’ve asked a human teammate to join this chat. They’ll take over here shortly.',
+        }),
+      'handoff acknowledgement',
+    );
+    await agentService
+      .recordEvent({
+        type: 'handoff.requested',
+        agentId,
+        data: { chatId, session, groupId: settings.groupId, groupName: settings.groupName },
+      })
+      .catch(() => null);
+    return true;
   }
 
   private async composeReply(
@@ -674,10 +755,8 @@ class ChatRuntimeService {
   private async boundAgentId(session: string): Promise<string> {
     const agents = await agentService.listAgents();
     for (const agent of agents) {
-      const chat = (agent.settings as Record<string, unknown> | undefined)?.chat as
-        | { enabled?: boolean; session?: string }
-        | undefined;
-      if (chat?.enabled && chat.session === session) return agent.id;
+      const sessions = readChatSessions((agent.settings as Record<string, unknown> | undefined)?.chat);
+      if (sessions.includes(session)) return agent.id;
     }
     return '';
   }

@@ -7,6 +7,7 @@ import {
   Copy,
   Eye,
   FileText,
+  Handshake,
   KeyRound,
   Loader2,
   MessageSquare,
@@ -18,8 +19,12 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { AgentEngagedBadge } from "@/components/agent-engaged-badge"
+import { HandoffFields } from "@/components/handoff-fields"
+import { SkillImportButton } from "@/components/skill-import-button"
+import { AgentSessionsPicker } from "@/components/agent-sessions-picker"
+import { readAgentSessions } from "@/lib/agent-sessions"
+import { handoffDraftFromSettings, handoffGroupStateFromSettings, type HandoffDraft, type HandoffGroupState } from "@/lib/handoff"
 import { McpSkillPicker } from "@/components/mcp-skill-picker"
-import { ToolSetupGuide } from "@/components/tool-setup-guide"
 import { ExternalMcpServersDialog } from "@/components/external-mcp-servers-dialog"
 import { KnowledgeChunksDialog } from "@/components/knowledge-chunks-dialog"
 import { AttachmentReaderCard } from "@/components/attachment-reader-card"
@@ -47,6 +52,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -63,13 +69,18 @@ import {
   type ModelProbeResult,
   type ModelProviderType,
   type ModelSettings,
+  type ParsedSkillDraft,
 } from "@/lib/agents-api"
+import { api } from "@/lib/api"
 
 type DraftSkill = { name: string; description: string; instructions: string; enabled: boolean }
 type DraftKnowledge = { name: string; kind: "text" | "file"; content: string; file?: File }
 
-const STEPS = ["Basics", "Prompt", "Skills", "Knowledge", "Tools", "Review"] as const
+const STEPS = ["Basics", "Prompt", "Skills", "Knowledge", "Tools", "Handoff", "Review"] as const
 type Step = (typeof STEPS)[number]
+
+/** Radix Select cannot use an empty value, so a sentinel marks "same account". */
+const SAME_AS_REPLY = "__same__"
 
 /** Older agents stored the remote tool name; the catalogue now uses a namespaced name. */
 function normalizeMcpSelection(selected: string[], tools: McpToolInfo[]) {
@@ -91,6 +102,8 @@ function StatusBadge({ status }: { status: Agent["status"] }) {
 
 function AgentCard({ agent, onOpen }: { agent: Agent; onOpen: (agent: Agent) => void }) {
   const navigate = useNavigate()
+  const sessions = readAgentSessions(agent.settings)
+  const repliesOn = sessions.length === 0 ? null : sessions.length === 1 ? sessions[0] : `${sessions[0]} +${sessions.length - 1}`
   return (
     <Card className="group cursor-pointer border-border/70 bg-card/70 transition hover:border-primary/40 hover:shadow-lg" onClick={() => onOpen(agent)}>
       <CardHeader className="pb-3">
@@ -124,9 +137,12 @@ function AgentCard({ agent, onOpen }: { agent: Agent; onOpen: (agent: Agent) => 
         <p className="line-clamp-3 min-h-[3.75rem] text-sm text-muted-foreground">
           {agent.prompt || "No prompt yet. Open the agent to build one."}
         </p>
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>{new Date(agent.updatedAt).toLocaleDateString()}</span>
-          <span className="inline-flex items-center gap-1 text-primary opacity-0 transition group-hover:opacity-100">
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <MessageSquare className="size-3.5 shrink-0" />
+            <span className="truncate">{repliesOn ? `Replies on ${repliesOn}` : "Replies off"}</span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-primary opacity-0 transition group-hover:opacity-100">
             Open <ChevronRight className="size-3.5" />
           </span>
         </div>
@@ -442,10 +458,12 @@ function ModelSettingsDialog({
 
 function CreateAgentDialog({
   open,
+  agents,
   onOpenChange,
   onCreated,
 }: {
   open: boolean
+  agents: Agent[]
   onOpenChange: (open: boolean) => void
   onCreated: () => void
 }) {
@@ -472,6 +490,15 @@ function CreateAgentDialog({
   const [mcpTools, setMcpTools] = useState<McpToolInfo[]>([])
   const [selectedMcpTools, setSelectedMcpTools] = useState<string[]>([])
   const [reviewEnabled, setReviewEnabled] = useState(true)
+  const [handoff, setHandoff] = useState<HandoffDraft>({
+    enabled: false,
+    session: "",
+    admins: [],
+    groupName: "",
+    createIfMissing: true,
+  })
+  const [sessions, setSessions] = useState<string[]>([])
+  const [chatSessions, setChatSessions] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -502,13 +529,19 @@ function CreateAgentDialog({
       setKnowledgeFile(null)
       setSelectedMcpTools([])
       setReviewEnabled(true)
+      setHandoff({ enabled: false, session: "", admins: [], groupName: "", createIfMissing: true })
+      setChatSessions([])
       setBusy(false)
       setSaving(false)
     })
+    void api
+      .getSessions()
+      .then((list) => setSessions(list.map((session) => session.name)))
+      .catch(() => setSessions([]))
     void agentApi
       .mcpTools()
       .then((catalog) => setMcpTools(catalog.tools))
-      .catch(() => toast.error("Could not load MCP skills"))
+      .catch(() => toast.error("Could not load the tool catalogue"))
     void agentApi
       .builderQuestions()
       .then((list) => {
@@ -611,6 +644,11 @@ function CreateAgentDialog({
       setStep("Basics")
       return
     }
+    if (handoff.enabled && (!handoff.session.trim() || handoff.admins.length === 0)) {
+      toast.error("Choose a handoff session and add at least one admin")
+      setStep("Handoff")
+      return
+    }
     setSaving(true)
     try {
       const textKnowledge = knowledge.filter((source) => source.kind === "text")
@@ -623,12 +661,29 @@ function CreateAgentDialog({
         voice: voice.trim() || null,
         settings: {
           reviewEnabled,
+          chat: {
+            enabled: chatSessions.length > 0,
+            sessions: chatSessions,
+            session: chatSessions[0] ?? "",
+          },
           mcp: {
             enabled: selectedMcpTools.length > 0,
             allowedTools: selectedMcpTools,
             deniedTools: [],
             destructiveOps: false,
+            session: chatSessions[0] ?? null,
           },
+          ...(handoff.enabled || handoff.admins.length > 0
+            ? {
+                handoff: {
+                  enabled: handoff.enabled,
+                  session: handoff.session.trim(),
+                  admins: handoff.admins,
+                  groupName: handoff.groupName.trim(),
+                  createIfMissing: handoff.createIfMissing,
+                },
+              }
+            : {}),
         },
         skills: skills.map((skill) => ({
           name: skill.name,
@@ -730,6 +785,27 @@ function CreateAgentDialog({
                   <Input id="agent-voice" value={voice} onChange={(event) => setVoice(event.target.value)} placeholder="Aoede" />
                   <p className="text-xs text-muted-foreground">Used for live calls when the call agent is enabled.</p>
                 </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">Reply sessions</p>
+                    <p className="text-xs text-muted-foreground">
+                      The WhatsApp accounts this agent answers on. Pick several if the company runs more than one
+                      number; leave it empty to build the agent for the voice side only.
+                    </p>
+                  </div>
+                  <AgentSessionsPicker
+                    value={chatSessions}
+                    options={sessions.map((name) => {
+                      const owner = agents.find((other) => readAgentSessions(other.settings).includes(name))
+                      return { name, owner: owner?.name ?? null }
+                    })}
+                    onToggle={(name) =>
+                      setChatSessions((current) =>
+                        current.includes(name) ? current.filter((item) => item !== name) : [...current, name],
+                      )
+                    }
+                  />
+                </div>
                 <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2">
                   <div>
                     <p className="text-sm font-medium">Ask for a review before the conversation closes</p>
@@ -802,6 +878,24 @@ function CreateAgentDialog({
                   <Button onClick={addSkill} className="w-full">
                     <Plus className="size-4" /> Add skill
                   </Button>
+                  <div className="flex items-center gap-2 py-1">
+                    <Separator className="flex-1" />
+                    <span className="text-[11px] uppercase tracking-wide text-muted-foreground">or import</span>
+                    <Separator className="flex-1" />
+                  </div>
+                  <SkillImportButton
+                    onImported={(parsed) =>
+                      setSkills((current) => [
+                        ...current,
+                        ...parsed.map((skill) => ({
+                          name: skill.name,
+                          description: skill.description,
+                          instructions: skill.instructions,
+                          enabled: true,
+                        })),
+                      ])
+                    }
+                  />
                 </div>
                 <div className="space-y-2">
                   <SectionHeading title={`Skills (${skills.length})`} description="These will be appended to the agent prompt." />
@@ -929,10 +1023,9 @@ function CreateAgentDialog({
 
             {step === "Tools" && (
               <div className="space-y-4">
-                <ToolSetupGuide compact />
                 <SectionHeading
-                  title="Tool access"
-                  description="Pick the MCP tools this agent may call. The agent can only use what you select here."
+                  title="Tools the voice agent may call"
+                  description="Chat replies use the prompt, skills and knowledge. These are extra actions for the live voice agent — it can only use what you tick here."
                 />
                 <McpSkillPicker
                   tools={mcpTools}
@@ -950,6 +1043,21 @@ function CreateAgentDialog({
               </div>
             )}
 
+            {step === "Handoff" && (
+              <div className="max-w-3xl space-y-4">
+                <SectionHeading
+                  title="Human handoff"
+                  description="The group is found by its exact name or created the first time an agent needs it."
+                />
+                <HandoffFields
+                  value={handoff}
+                  onChange={setHandoff}
+                  agentName={name}
+                  sessions={sessions}
+                />
+              </div>
+            )}
+
             {step === "Review" && (
               <div className="space-y-4">
                 <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
@@ -961,11 +1069,12 @@ function CreateAgentDialog({
                     {model || "Default model"} {fallbackModel ? `· fallback ${fallbackModel}` : ""} {voice ? `· ${voice}` : ""}
                   </p>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-4">
+                <div className="grid gap-3 sm:grid-cols-5">
                   <StatCard label="Skills" value={String(skills.length)} />
                   <StatCard label="Knowledge" value={String(knowledge.length)} />
                   <StatCard label="Tools" value={String(selectedMcpTools.length)} />
                   <StatCard label="Reviews" value={reviewEnabled ? "On" : "Off"} hint="10s before close" />
+                  <StatCard label="Handoff" value={handoff.enabled ? "On" : "Off"} hint={handoff.enabled ? `${handoff.admins.length} admin${handoff.admins.length === 1 ? "" : "s"}` : "No group"} />
                 </div>
                 <div className="rounded-2xl border border-border/70 p-4">
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prompt preview</p>
@@ -1000,12 +1109,14 @@ function CreateAgentDialog({
 
 function AgentDetailDialog({
   agent,
+  agents,
   tab,
   onTabChange,
   onOpenChange,
   onChanged,
 }: {
   agent: Agent | null
+  agents: Agent[]
   tab: string
   onTabChange: (tab: string) => void
   onOpenChange: (open: boolean) => void
@@ -1033,6 +1144,22 @@ function AgentDetailDialog({
   const [selectedMcpTools, setSelectedMcpTools] = useState<string[]>([])
   const [mcpEnabled, setMcpEnabled] = useState(false)
   const [mcpSession, setMcpSession] = useState("")
+  const [chatSessions, setChatSessions] = useState<string[]>([])
+  const [handoff, setHandoff] = useState<HandoffDraft>({
+    enabled: false,
+    session: "",
+    admins: [],
+    groupName: "",
+    createIfMissing: true,
+  })
+  const [handoffGroup, setHandoffGroup] = useState<HandoffGroupState>({
+    groupId: null,
+    groupName: null,
+    resolvedAt: null,
+    lastError: null,
+  })
+  const [sessionOptions, setSessionOptions] = useState<string[]>([])
+  const [handoffBusy, setHandoffBusy] = useState(false)
   const [agentKey, setAgentKey] = useState<string | null>(null)
   const [agentKeyMeta, setAgentKeyMeta] = useState<{
     hasApiKey: boolean
@@ -1067,6 +1194,7 @@ function AgentDetailDialog({
         setSelectedMcpTools(normalizeMcpSelection(mcpConfig.allowedTools, toolCatalog.tools))
         setMcpEnabled(mcpConfig.enabled)
         setMcpSession(mcpConfig.session ?? "")
+        setChatSessions(readAgentSessions(agent.settings))
         setAgentKey(null)
         setAgentKeyMeta({
           hasApiKey: mcpConfig.hasApiKey === true,
@@ -1074,9 +1202,15 @@ function AgentDetailDialog({
           prefix: mcpConfig.apiKeyPrefix ?? null,
           createdAt: mcpConfig.apiKeyCreatedAt ?? null,
         })
+        setHandoff(handoffDraftFromSettings(agent.settings))
+        setHandoffGroup(handoffGroupStateFromSettings(agent.settings))
       })
       .catch(() => toast.error("Could not load agent details"))
       .finally(() => setLoading(false))
+    void api
+      .getSessions()
+      .then((list) => setSessionOptions(list.map((session) => session.name)))
+      .catch(() => setSessionOptions([]))
   }, [agent])
 
   const savePrompt = async () => {
@@ -1110,7 +1244,7 @@ function AgentDetailDialog({
     }
   }
 
-  const saveMcp = async () => {
+  const saveTools = async () => {
     if (!agent) return
     setSaving(true)
     try {
@@ -1119,14 +1253,75 @@ function AgentDetailDialog({
         allowedTools: selectedMcpTools,
         deniedTools: [],
         destructiveOps: false,
-        session: mcpSession.trim() || null,
+        session: mcpSession.trim() || chatSessions[0] || null,
       })
-      toast.success("MCP skills saved")
+      toast.success("Tool settings saved")
       onChanged()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save the MCP skills")
+      toast.error(error instanceof Error ? error.message : "Could not save the tool settings")
     } finally {
       setSaving(false)
+    }
+  }
+
+  const saveHandoff = async () => {
+    if (!agent) return
+    setHandoffBusy(true)
+    try {
+      const updated = await agentApi.update(agent.id, {
+        settings: {
+          ...agent.settings,
+          handoff: {
+            enabled: handoff.enabled,
+            session: handoff.session.trim(),
+            admins: handoff.admins,
+            groupName: handoff.groupName.trim(),
+            createIfMissing: handoff.createIfMissing,
+          },
+        },
+      })
+      setHandoff(handoffDraftFromSettings(updated.settings))
+      setHandoffGroup(handoffGroupStateFromSettings(updated.settings))
+      toast.success(
+        handoff.enabled && handoff.admins.length
+          ? "Handoff saved; checking the group"
+          : "Handoff settings saved",
+      )
+      onChanged()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save handoff settings")
+    } finally {
+      setHandoffBusy(false)
+    }
+  }
+
+  const resolveHandoff = async () => {
+    if (!agent) return
+    setHandoffBusy(true)
+    try {
+      const result = await agentApi.handoffGroup(agent.id, {
+        enabled: handoff.enabled,
+        session: handoff.session.trim(),
+        admins: handoff.admins,
+        groupName: handoff.groupName.trim(),
+        createIfMissing: handoff.createIfMissing,
+      })
+      setHandoff(handoffDraftFromSettings(result.agent.settings))
+      setHandoffGroup(handoffGroupStateFromSettings(result.agent.settings))
+      if (result.handoff?.ok) {
+        toast.success(
+          result.handoff.created
+            ? `Handoff group created${result.handoff.warnings.length ? " with warnings" : ""}`
+            : `Found handoff group${result.handoff.warnings.length ? " with warnings" : ""}`,
+        )
+      } else {
+        toast.error(result.handoff?.error || "Could not resolve the handoff group")
+      }
+      onChanged()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not resolve the handoff group")
+    } finally {
+      setHandoffBusy(false)
     }
   }
 
@@ -1188,6 +1383,28 @@ function AgentDetailDialog({
       onChanged()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not add the skill")
+    }
+  }
+
+  /** Imported drafts are saved one by one so a partial failure keeps what worked. */
+  const importSkills = async (parsed: ParsedSkillDraft[]) => {
+    if (!agent) return
+    const added: AgentSkill[] = []
+    try {
+      for (const skill of parsed) {
+        added.push(
+          await agentApi.addSkill(agent.id, {
+            name: skill.name,
+            description: skill.description,
+            instructions: skill.instructions,
+          }),
+        )
+      }
+    } finally {
+      if (added.length) {
+        setSkills((current) => [...current, ...added])
+        onChanged()
+      }
     }
   }
 
@@ -1256,18 +1473,74 @@ function AgentDetailDialog({
     }
   }
 
+  const sessionChoices = sessionOptions.map((name) => {
+    const owner = agents.find(
+      (other) => other.id !== agent?.id && readAgentSessions(other.settings).includes(name),
+    )
+    return { name, owner: owner?.name ?? null }
+  })
+
+  /** Header changes persist immediately; a failed write rolls the chips back. */
+  const toggleChatSession = async (name: string) => {
+    if (!agent) return
+    const adding = !chatSessions.includes(name)
+    if (adding) {
+      const owner = agents.find(
+        (other) => other.id !== agent.id && readAgentSessions(other.settings).includes(name),
+      )
+      if (owner) {
+        toast.error(`${owner.name} already answers on ${name}`)
+        return
+      }
+    }
+    const next = adding ? [...chatSessions, name] : chatSessions.filter((item) => item !== name)
+    const previous = chatSessions
+    setChatSessions(next)
+    try {
+      const latest = await agentApi.get(agent.id)
+      const currentChat =
+        latest.settings?.chat && typeof latest.settings.chat === "object" && !Array.isArray(latest.settings.chat)
+          ? (latest.settings.chat as Record<string, unknown>)
+          : {}
+      await agentApi.update(agent.id, {
+        settings: {
+          ...latest.settings,
+          chat: {
+            ...currentChat,
+            enabled: next.length > 0,
+            sessions: next,
+            // Keep the legacy field in sync for older readers.
+            session: next[0] ?? "",
+          },
+        },
+      })
+      toast.success(next.length ? `Replies on ${next.join(", ")}` : "Replies off")
+      onChanged()
+    } catch (error) {
+      setChatSessions(previous)
+      toast.error(error instanceof Error ? error.message : "Could not save the reply sessions")
+    }
+  }
+
   return (
     <Dialog open={Boolean(agent)} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] max-w-5xl overflow-hidden p-0">
         <div className="flex max-h-[92dvh] flex-col">
           <DialogHeader className="border-b border-border/70 px-6 py-4">
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <DialogTitle className="flex items-center gap-2">
-                  {agent?.name}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <DialogTitle>{agent?.name}</DialogTitle>
                   {agent && <StatusBadge status={agent.status} />}
                   {agent?.engaged && <AgentEngagedBadge engaged={agent.engaged} />}
-                </DialogTitle>
+                  {agent && (
+                    <AgentSessionsPicker
+                      value={chatSessions}
+                      options={sessionChoices}
+                      onToggle={(name) => void toggleChatSession(name)}
+                    />
+                  )}
+                </div>
                 <DialogDescription>
                   {agent?.model || "Default model"}
                   {agent?.fallbackModel ? ` · fallback ${agent.fallbackModel}` : ""}
@@ -1324,6 +1597,7 @@ function AgentDetailDialog({
                 <TabsTrigger value="skills">Skills</TabsTrigger>
                 <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
                 <TabsTrigger value="mcp">Tools</TabsTrigger>
+                <TabsTrigger value="handoff">Handoff</TabsTrigger>
                 <TabsTrigger value="analytics">Analytics</TabsTrigger>
               </TabsList>
             </div>
@@ -1368,6 +1642,7 @@ function AgentDetailDialog({
                   <Input value={skillName} onChange={(event) => setSkillName(event.target.value)} placeholder="Skill name" />
                   <Textarea value={skillInstructions} onChange={(event) => setSkillInstructions(event.target.value)} placeholder="Instructions…" className="min-h-28" />
                   <Button onClick={addSkill} className="w-full"><Plus className="size-4" /> Add skill</Button>
+                  <SkillImportButton onImported={importSkills} />
                 </div>
                 <div className="space-y-2">
                   <SectionHeading title={`Skills (${skills.length})`} />
@@ -1502,9 +1777,54 @@ function AgentDetailDialog({
               </TabsContent>
 
               <TabsContent value="mcp" className="mt-0 space-y-4">
-                <ToolSetupGuide compact />
-                {agent && <AttachmentReaderCard agentId={agent.id} />}
                 <div className="rounded-2xl border border-border/70 bg-card/70 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold">Tools</p>
+                      <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">
+                        Extra actions the live voice agent may call — send messages, read chats, start calls, or
+                        tools from your external MCP servers. Chat replies use Prompt, Skills and Knowledge instead.
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">Allow</span>
+                      <Switch
+                        checked={mcpEnabled}
+                        onCheckedChange={setMcpEnabled}
+                        aria-label="Allow this agent to call tools"
+                      />
+                    </div>
+                  </div>
+                  <div className="mt-3 max-w-xs space-y-1">
+                    <Label htmlFor="agent-mcp-session">Tool account</Label>
+                    <Select
+                      value={mcpSession || SAME_AS_REPLY}
+                      onValueChange={(value) => setMcpSession(value === SAME_AS_REPLY ? "" : value)}
+                    >
+                      <SelectTrigger id="agent-mcp-session" className="w-full">
+                        <SelectValue placeholder="Same as reply session" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={SAME_AS_REPLY}>Same as reply session</SelectItem>
+                        {sessionOptions.map((name) => (
+                          <SelectItem key={name} value={name}>
+                            {name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[11px] text-muted-foreground">
+                      Which WhatsApp account tool calls act through. Only used by tools that send or read messages.
+                    </p>
+                  </div>
+                </div>
+
+                <details className="rounded-2xl border border-border/70 bg-card/70">
+                  <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
+                    Advanced · Agent tool key for live voice agents
+                  </summary>
+                  <div className="space-y-4 border-t border-border/70 p-4">
+                <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1567,30 +1887,9 @@ function AgentDetailDialog({
                     </div>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/30 px-4 py-3">
-                  <div>
-                    <p className="text-sm font-semibold">MCP access</p>
-                    <p className="text-xs text-muted-foreground">
-                      The agent can only call the MCP tools selected below.
-                    </p>
-                    <div className="mt-3 max-w-xs space-y-1">
-                      <Label htmlFor="agent-mcp-session">WhatsApp session</Label>
-                      <Input
-                        id="agent-mcp-session"
-                        value={mcpSession}
-                        onChange={(event) => setMcpSession(event.target.value)}
-                        placeholder="e.g. calltest"
-                      />
-                      <p className="text-[11px] text-muted-foreground">
-                        Needed for chat tools such as MessageReadAttachment.
-                      </p>
-                    </div>
+                  {agent && <AttachmentReaderCard agentId={agent.id} />}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-muted-foreground">Enabled</span>
-                    <Switch checked={mcpEnabled} onCheckedChange={setMcpEnabled} aria-label="Toggle MCP access" />
-                  </div>
-                </div>
+                </details>
                 <McpSkillPicker
                   tools={mcpTools}
                   selected={selectedMcpTools}
@@ -1605,7 +1904,35 @@ function AgentDetailDialog({
                   compact
                 />
                 <div className="flex justify-end">
-                  <Button onClick={saveMcp} disabled={saving}>{saving ? "Saving…" : "Save MCP skills"}</Button>
+                  <Button onClick={saveTools} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="handoff" className="mt-0 space-y-4">
+                <div className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                  <Handshake className="mt-0.5 size-5 shrink-0 text-primary" />
+                  <div>
+                    <p className="text-sm font-semibold">Give admins a place to take over</p>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                      BunWa finds the group by its exact name and creates it if it is missing. The
+                      same group can receive handoffs for this agent across restarts.
+                    </p>
+                  </div>
+                </div>
+                <HandoffFields
+                  value={handoff}
+                  onChange={setHandoff}
+                  agentName={agent?.name ?? ""}
+                  sessions={sessionOptions}
+                  group={handoffGroup}
+                  onResolve={resolveHandoff}
+                  resolving={handoffBusy}
+                />
+                <div className="flex justify-end">
+                  <Button onClick={saveHandoff} disabled={handoffBusy}>
+                    {handoffBusy ? <Loader2 className="size-4 animate-spin" /> : null}
+                    {handoffBusy ? "Saving…" : "Save handoff settings"}
+                  </Button>
                 </div>
               </TabsContent>
 
@@ -1780,18 +2107,23 @@ export function AgentsPage() {
   return (
     <PageLayout
       title="Agents"
-      description="Build the chatbot and call agent, attach skills and knowledge, and track how conversations perform."
+      description="Each agent has its own prompt, skills, knowledge and tools. Open a card to edit it."
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setModelSettingsOpen(true)}>
-            <KeyRound className="size-4" /> Model provider
-          </Button>
-          <Button variant="outline" onClick={() => setVoiceCallOpen(true)}>
-            Model roles
-          </Button>
-          <Button variant="outline" onClick={() => setExternalMcpOpen(true)}>
-            External MCP servers
-          </Button>
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border/60 bg-muted/20 p-1 pl-2.5">
+            <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              Workspace
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => setModelSettingsOpen(true)}>
+              <KeyRound className="size-4" /> Model provider
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setVoiceCallOpen(true)}>
+              Model roles
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setExternalMcpOpen(true)}>
+              External MCP
+            </Button>
+          </div>
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="size-4" /> New agent
           </Button>
@@ -1845,7 +2177,7 @@ export function AgentsPage() {
         )}
       </div>
 
-      <CreateAgentDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={() => void load()} />
+      <CreateAgentDialog open={createOpen} agents={agents} onOpenChange={setCreateOpen} onCreated={() => void load()} />
       <ModelSettingsDialog open={modelSettingsOpen} onOpenChange={setModelSettingsOpen} onSaved={() => void load()} />
       <VoiceCallModelDialog open={voiceCallOpen} onOpenChange={setVoiceCallOpen} />
       <ExternalMcpServersDialog
@@ -1855,6 +2187,7 @@ export function AgentsPage() {
       />
       <AgentDetailDialog
         agent={selected}
+        agents={agents}
         tab={detailTab}
         onTabChange={changeDetailTab}
         onOpenChange={(open) => !open && closeAgent()}

@@ -9,6 +9,8 @@ import { CardGridSkeleton, EmptyState, ErrorState, SectionHeading, Skeleton } fr
 import { CreateSessionDialog } from "@/components/create-session-dialog"
 import { SessionSettingsDialog, type SessionSettingsTab } from "@/components/session-settings-dialog"
 import { SessionDetailDialog } from "@/pages/session-detail-dialog"
+import { SessionScreenshotDialog } from "@/components/session-screenshot-dialog"
+import { useSessionScreenshot } from "@/hooks/use-session-screenshot"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { SystemStrip } from "@/components/dashboard/system-strip"
 import { AttentionList } from "@/components/dashboard/attention-list"
@@ -51,6 +53,7 @@ export function DashboardPage() {
   const [settings, setSettings] = useState<{ session: Session; tab: SessionSettingsTab } | null>(null)
   const [detail, setDetail] = useState<Session | null>(null)
   const [confirm, setConfirm] = useState<Confirm>(null)
+  const screenshot = useSessionScreenshot()
 
   // Durations ("Working · 2d") and "active 3 min ago" keep ticking between polls.
   useEffect(() => {
@@ -118,8 +121,10 @@ export function DashboardPage() {
         return navigate(`/sessions/${encodeURIComponent(name)}/chat`)
       case "settings":
         return openSettings(name, "webhooks")
-      case "screenshot":
-        return run("Screenshot taken", api.getScreenshot(name))
+      case "screenshot": {
+        screenshot.open(name)
+        return
+      }
     }
   }
 
@@ -282,6 +287,12 @@ export function DashboardPage() {
         onSaved={() => void reload()}
       />
       <SessionDetailDialog open={detail !== null} onOpenChange={(open) => !open && setDetail(null)} session={detail} />
+      <SessionScreenshotDialog
+        state={screenshot.state}
+        onClose={screenshot.close}
+        onRestart={() => void screenshot.restart()}
+        restarting={screenshot.restarting}
+      />
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(open) => !open && setConfirm(null)}

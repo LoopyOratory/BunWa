@@ -63,6 +63,8 @@ import {
 import { SessionSettingsDialog } from "@/components/session-settings-dialog"
 import { CreateSessionDialog } from "@/components/create-session-dialog"
 import { SessionDetailDialog } from "@/pages/session-detail-dialog"
+import { SessionScreenshotDialog } from "@/components/session-screenshot-dialog"
+import { useSessionScreenshot } from "@/hooks/use-session-screenshot"
 import { celebrate, CountUp, Stagger, StaggerItem } from "@/components/dream"
 
 type SessionAccount = NonNullable<Session["me"]>
@@ -122,6 +124,7 @@ export function SessionsPage() {
   const [detailSession, setDetailSession] = useState<Session | null>(null)
 
   const withAccounts = useSessionAccounts()
+  const screenshot = useSessionScreenshot()
   const loadSessions = useCallback(async () => {
     try {
       const data = await api.getSessions()
@@ -438,7 +441,7 @@ export function SessionsPage() {
                                     ? "Available for a working WEBJS session"
                                     : undefined
                                 }
-                                onSelect={() => handleAction("screenshot", () => api.getScreenshot(session.name))}
+                                onSelect={() => screenshot.open(session.name)}
                               >
                                 <Smartphone strokeWidth={1.75} />
                                 Screenshot
@@ -491,6 +494,12 @@ export function SessionsPage() {
         open={showDetailDialog}
         onOpenChange={setShowDetailDialog}
         session={detailSession}
+      />
+      <SessionScreenshotDialog
+        state={screenshot.state}
+        onClose={screenshot.close}
+        onRestart={() => void screenshot.restart()}
+        restarting={screenshot.restarting}
       />
     </PageLayout>
   )

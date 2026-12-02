@@ -4,6 +4,8 @@ import { getApiAuthHeaders } from "./api"
 interface UseWebSocketOptions<T = unknown> {
   session?: string
   events?: string
+  /** Replay this many seconds of buffered events before the live stream. */
+  history?: number
   onMessage?: (data: T) => void
 }
 
@@ -29,7 +31,7 @@ async function fetchWsTicket(): Promise<string | null> {
   }
 }
 
-export function useWebSocket<T = unknown>({ session = "*", events = "*", onMessage }: UseWebSocketOptions<T>) {
+export function useWebSocket<T = unknown>({ session = "*", events = "*", history, onMessage }: UseWebSocketOptions<T>) {
   const wsRef = useRef<WebSocket | null>(null)
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [connected, setConnected] = useState(false)
@@ -65,6 +67,9 @@ export function useWebSocket<T = unknown>({ session = "*", events = "*", onMessa
 
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
       let url = `${protocol}//${window.location.host}/ws?session=${encodeURIComponent(session)}&events=${encodeURIComponent(events)}`
+      if (history && history > 0) {
+        url += `&history=${Math.floor(history)}`
+      }
       if (ticket) {
         url += `&ticket=${encodeURIComponent(ticket)}`
       }
@@ -119,7 +124,7 @@ export function useWebSocket<T = unknown>({ session = "*", events = "*", onMessa
       wsRef.current = null
       ws?.close()
     }
-  }, [session, events])
+  }, [session, events, history])
 
   const disconnect = useCallback(() => {
     if (reconnectTimeoutRef.current) {

@@ -35,6 +35,7 @@ import { MediaManager } from './media/MediaManager';
 import AsyncLock from 'async-lock';
 import pino from 'pino';
 import { buildLidResolver } from './webhook-lid-resolver';
+import { EventBuffer, type BufferedEvent } from './event-buffer';
 
 // Lazily computed (not a top-level const) so BUNWA_LOCAL_STORE_BASE_DIR can be
 // overridden — e.g. by tests, via bunfig.toml's [test] preload — to point at
@@ -70,6 +71,8 @@ export class SessionManager {
   private lock: any;
   private logger: any;
   private events2: DefaultMap<BUNWAEvents, SwitchObservable<any>>;
+  /** Rolling window for the Event monitor; not persisted. */
+  private readonly eventHistory = new EventBuffer(30 * 60_000, 5000);
 
   private webhook: WebhookDelivery | null = null;
   private subscriptions: Map<string, Array<{ unsubscribe: () => void }>> = new Map();
@@ -104,6 +107,16 @@ export class SessionManager {
     this.events2 = new DefaultMap<BUNWAEvents, SwitchObservable<any>>(
       (event) => new SwitchObservable<any>(),
     );
+    // Keep a rolling window for the Event monitor. Staying subscribed to every
+    // wildcard stream also keeps its SwitchObservable alive, so sessions
+    // started later are folded in by the existing refresh logic.
+    for (const event of Object.values(BUNWAEvents)) {
+      this.events2.get(event).subscribe((emitted: any) => {
+        if (!emitted || typeof emitted !== 'object') return;
+        if (typeof emitted.session !== 'string' || emitted.session === '*') return;
+        this.eventHistory.push(event, emitted.session, emitted.payload);
+      });
+    }
     // Always initialize webhook delivery: per-session webhooks carry their own
     // URL, so delivery must work even when the global WEBHOOK_URL is unset.
     // (deliver() no-ops gracefully when neither a per-call nor global URL exists.)
@@ -179,10 +192,27 @@ export class SessionManager {
     return merge(
       ...events.map((event) =>
         this.getSessionEvent(session, event).pipe(
-          map((payload) => ({ event, session, payload, timestamp: Date.now() })),
+          map((emitted) => {
+            // The wildcard stream carries `{ session, payload }` envelopes so
+            // the Event monitor can show the account that emitted the event.
+            if (session === '*') {
+              return {
+                event,
+                session: emitted?.session ?? '*',
+                payload: emitted?.payload,
+                timestamp: Date.now(),
+              };
+            }
+            return { event, session, payload: emitted, timestamp: Date.now() };
+          }),
         ),
       ),
     );
+  }
+
+  /** Recent events for the Event monitor, newest last. */
+  getEventHistory(session: string, sinceMs: number): BufferedEvent[] {
+    return this.eventHistory.list(session, sinceMs);
   }
 
   /**
@@ -192,10 +222,15 @@ export class SessionManager {
    */
   private computeWildcardMerge(event: BUNWAEvents): Observable<any> {
     const sessionObservables: Observable<any>[] = [];
-    for (const [, sessionObj] of this.sessions) {
+    for (const [name, sessionObj] of this.sessions) {
       if (!sessionObj) continue;
       try {
-        sessionObservables.push(sessionObj.getEventObservable(event));
+        // Tag the emitting session before merging: the merged stream is used
+        // by wildcard subscribers (the Event monitor), which otherwise cannot
+        // tell which account produced an event.
+        sessionObservables.push(
+          sessionObj.getEventObservable(event).pipe(map((payload) => ({ session: name, payload }))),
+        );
       } catch {
         // Session doesn't expose this event; skip
       }

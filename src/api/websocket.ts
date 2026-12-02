@@ -42,12 +42,25 @@ export function createWebSocketHandler() {
 
         const events = EventWildUnmask(eventsParam) as BUNWAEvents[];
 
+        // `history=<seconds>` replays that much of the in-memory ring buffer
+        // before live events. Only the Event monitor opts in: the Chat page
+        // must never receive replayed messages.
+        const historySeconds = Number(url.searchParams.get('history') || '0');
+        const historyMs =
+          Number.isFinite(historySeconds) && historySeconds > 0
+            ? Math.min(historySeconds, 3600) * 1000
+            : 0;
+        let streaming = historyMs === 0;
+        const queued: string[] = [];
+
         const subscription = sessionManagerInstance
           .getSessionEvents(sessionParam, events)
           .subscribe({
             next: (event) => {
               try {
-                ws.send(JSON.stringify(event));
+                const frame = JSON.stringify(event);
+                if (streaming) ws.send(frame);
+                else queued.push(frame);
               } catch {
                 // WebSocket might be closed
               }
@@ -56,6 +69,25 @@ export function createWebSocketHandler() {
               log.error({ err }, 'WebSocket subscription error');
             },
           });
+
+        if (historyMs > 0) {
+          try {
+            for (const entry of sessionManagerInstance.getEventHistory(sessionParam, historyMs)) {
+              ws.send(JSON.stringify(entry));
+            }
+          } catch {
+            // A closed socket during replay is handled by the close handler.
+          }
+          streaming = true;
+          for (const frame of queued) {
+            try {
+              ws.send(frame);
+            } catch {
+              break;
+            }
+          }
+          queued.length = 0;
+        }
 
         ws.data = ws.data || {};
         ws.data.subscription = subscription;

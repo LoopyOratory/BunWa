@@ -1,9 +1,17 @@
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { randomBytes } from 'crypto';
+import { container } from 'tsyringe';
 import { apiKeyAuthMiddleware } from '../middleware/api-key-auth';
 import { Action, CanServer, policiesMiddleware } from '../middleware/policies';
 import { agentService } from '../core/agent/agent.service';
+import { SessionManager } from '../core/manager.core';
+import {
+  applyHandoffResult,
+  readHandoffSettings,
+  resolveHandoffGroup,
+  type HandoffProvisionResult,
+} from '../core/agent/handoff';
 import { conversationLifecycle } from '../core/agent/conversation-lifecycle';
 import type { BuilderAnswers } from '../core/agent/agent.builder';
 import type { Agent, AgentEngagement, AgentEngagementKind } from '../core/agent/agent.types';
@@ -13,6 +21,11 @@ import { toFishWebhookTool } from '../core/tools/fish-tool.adapter';
 import { toGoogleFunctionDeclaration, toMcpToolDescriptor } from '../core/tools/google-tool.adapter';
 import { hashSecret, openSecret, sealSecret, secretPrefix } from '../core/security/secret-box';
 import { extractDocumentText } from '../core/knowledge/extract';
+import {
+  MAX_SKILL_UPLOAD_BYTES,
+  SkillImportError,
+  parseSkillUpload,
+} from '../core/agent/skill-import';
 import { isAnalyticsChannel, isAnalyticsRange, resolveAnalyticsWindow } from '../core/agent/agent.analytics';
 
 function badRequest(c: Context, message: string) {
@@ -51,6 +64,54 @@ function publicAgent(agent: Agent & { engaged?: AgentEngagement | null }): Agent
     settings.mcp = mcp;
   }
   return { ...agent, settings };
+}
+
+/**
+ * Resolve the handoff group for a saved agent. Provisioning is intentionally
+ * best-effort: a stopped session or a bad admin number must not lose the
+ * agent. The result is persisted as lastError/status for the dashboard and the
+ * explicit find-or-create action can retry after the session is working.
+ */
+async function provisionHandoffForAgent(
+  agent: Agent,
+  overrides: Partial<Record<string, unknown>> = {},
+): Promise<{ agent: Agent; handoff: HandoffProvisionResult | null }> {
+  const current = readHandoffSettings(agent);
+  const handoff = {
+    ...current,
+    ...overrides,
+    admins: overrides.admins !== undefined ? overrides.admins : current.admins,
+  };
+  const normalized = readHandoffSettings({
+    settings: { ...agent.settings, handoff },
+  });
+  if (!normalized.enabled || !normalized.admins.length) {
+    return { agent, handoff: null };
+  }
+  let result: HandoffProvisionResult;
+  try {
+    const manager = container.resolve(SessionManager);
+    result = await resolveHandoffGroup(manager, agent, normalized);
+  } catch (error) {
+    result = {
+      ok: false,
+      session: normalized.session,
+      groupName: normalized.groupName,
+      groupId: normalized.groupId,
+      created: false,
+      found: false,
+      admins: normalized.admins,
+      adminJids: [],
+      added: [],
+      warnings: [],
+      error: error instanceof Error ? error.message : String(error),
+      searchedGroups: 0,
+    };
+  }
+  const updated = await agentService.updateAgent(agent.id, {
+    settings: applyHandoffResult(agent.settings, result),
+  });
+  return { agent: updated ?? agent, handoff: result };
 }
 
 export function createAgentsRouter(): Hono {
@@ -287,7 +348,8 @@ export function createAgentsRouter(): Hono {
           });
         }
       }
-      return c.json({ agent: publicAgent(agent) }, 201);
+      const handoff = await provisionHandoffForAgent(agent);
+      return c.json({ agent: publicAgent(handoff.agent), handoff: handoff.handoff }, 201);
     },
   );
 
@@ -455,6 +517,35 @@ export function createAgentsRouter(): Hono {
       );
       if (prompt === null) return notFound(c, 'Agent not found');
       return c.json({ prompt });
+    },
+  );
+
+  /**
+   * Parse skill files before an agent exists (the create wizard uploads here).
+   * One .md file is one skill; a .zip is one skill per Markdown entry.
+   */
+  router.post(
+    '/skills/parse',
+    policiesMiddleware(CanServer(Action.Manage)),
+    async (c) => {
+      let body: Record<string, unknown>;
+      try {
+        body = (await c.req.parseBody()) as Record<string, unknown>;
+      } catch {
+        return badRequest(c, 'Send the skill as multipart/form-data.');
+      }
+      const file = body.file;
+      if (!(file instanceof File)) return badRequest(c, 'A .md or .zip file is required.');
+      if (file.size > MAX_SKILL_UPLOAD_BYTES) {
+        return badRequest(c, 'Skill uploads are limited to 5 MB.');
+      }
+      try {
+        const parsed = parseSkillUpload(file.name, new Uint8Array(await file.arrayBuffer()));
+        return c.json(parsed);
+      } catch (error) {
+        if (error instanceof SkillImportError) return badRequest(c, error.message);
+        return badRequest(c, error instanceof Error ? error.message : 'Could not read the skill file.');
+      }
     },
   );
 
@@ -777,7 +868,43 @@ export function createAgentsRouter(): Hono {
         settings: body.settings && typeof body.settings === 'object' ? body.settings : undefined,
       });
       if (!agent) return notFound(c, 'Agent not found');
-      return c.json({ agent: publicAgent(agent) });
+      const handoffUpdated = body.settings && typeof body.settings === 'object' && 'handoff' in body.settings;
+      const provisioned = handoffUpdated
+        ? await provisionHandoffForAgent(agent)
+        : { agent, handoff: null };
+      return c.json({ agent: publicAgent(provisioned.agent), handoff: provisioned.handoff });
+    },
+  );
+
+  /**
+   * The dashboard's explicit find-or-create action. It is also safe to call
+   * from a retry after the session was down when the agent was saved.
+   */
+  router.post(
+    '/:id/handoff/group',
+    policiesMiddleware(CanServer(Action.Manage)),
+    async (c) => {
+      const agent = await agentService.getAgent(c.req.param('id'));
+      if (!agent) return notFound(c, 'Agent not found');
+      const body = await c.req.json().catch(() => ({}));
+      const overrides: Record<string, unknown> = {};
+      if (typeof body.enabled === 'boolean') overrides.enabled = body.enabled;
+      if (typeof body.session === 'string') overrides.session = body.session.trim();
+      if (body.admins !== undefined) overrides.admins = body.admins;
+      if (typeof body.groupName === 'string') overrides.groupName = body.groupName.trim();
+      if (typeof body.createIfMissing === 'boolean') overrides.createIfMissing = body.createIfMissing;
+      const current = readHandoffSettings(agent);
+      const enabled = overrides.enabled === true || (overrides.enabled === undefined && current.enabled);
+      const admins = overrides.admins !== undefined ? body.admins : current.admins;
+      if (!enabled || !Array.isArray(admins) || admins.length === 0) {
+        return badRequest(c, 'Enable handoff and add at least one admin phone or handle first.');
+      }
+      const provisioned = await provisionHandoffForAgent(agent, overrides);
+      return c.json({
+        ok: provisioned.handoff?.ok === true,
+        agent: publicAgent(provisioned.agent),
+        handoff: provisioned.handoff,
+      });
     },
   );
 

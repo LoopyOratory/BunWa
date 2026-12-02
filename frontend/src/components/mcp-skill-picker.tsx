@@ -61,7 +61,7 @@ export function McpSkillPicker({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/70 bg-muted/30 px-4 py-3">
         <div>
-          <p className="text-sm font-semibold">MCP skills</p>
+          <p className="text-sm font-semibold">Tools the agent may call</p>
           <p className="text-xs text-muted-foreground">
             {selected.length} of {tools.length} tools selected
           </p>

@@ -1386,8 +1386,18 @@ export class WhatsappSessionWebJs extends WhatsappSession {
     this.ensureClientReady();
     const participants = (request.participants || []).map(toWebjsParticipantId);
     const result = await this.client!.createGroup(request.name, participants) as any;
+    // whatsapp-web.js signals creation failures as a string instead of
+    // throwing. The old access to `result.gid._serialized` turned that into
+    // the useless "undefined is not an object" error.
+    if (typeof result === 'string') {
+      throw new Error(result);
+    }
+    const gid = result?.gid?._serialized ?? result?.gid?.$1 ?? result?.gid;
+    if (typeof gid !== 'string' || !gid) {
+      throw new Error('WhatsApp did not return a group id; the group may not have been created.');
+    }
     return {
-      id: result.gid._serialized,
+      id: gid,
       name: request.name,
       participants,
     };

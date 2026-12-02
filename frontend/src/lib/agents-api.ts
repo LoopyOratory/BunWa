@@ -332,6 +332,39 @@ export interface AgentMcpConfig {
   apiKeyLastUsedAt?: string | null
 }
 
+export interface AgentHandoffSettings {
+  enabled: boolean
+  session: string
+  admins: string[]
+  groupName: string
+  groupId: string | null
+  createIfMissing: boolean
+  resolvedAt: string | null
+  lastError: string | null
+}
+
+export interface HandoffGroupResult {
+  ok: boolean
+  session: string
+  groupName: string
+  groupId: string | null
+  created: boolean
+  found: boolean
+  admins: string[]
+  adminJids: string[]
+  added: string[]
+  warnings: string[]
+  error: string | null
+  searchedGroups: number
+}
+
+export interface ParsedSkillDraft {
+  name: string
+  description: string
+  instructions: string
+  source: string
+}
+
 export interface ModelSettings {
   id: string
   provider: ModelProviderType
@@ -665,6 +698,31 @@ export const agentApi = {
       method: "PUT",
       body: JSON.stringify(input),
     }).then((r) => r.mcp),
+
+  handoffGroup: (
+    id: string,
+    input: Partial<Pick<AgentHandoffSettings, "enabled" | "session" | "admins" | "groupName" | "createIfMissing">> = {},
+  ) =>
+    request<{ ok: boolean; agent: Agent; handoff: HandoffGroupResult | null }>(`/api/agents/${id}/handoff/group`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  /** Parse an uploaded .md or .zip into skill drafts (no agent required yet). */
+  parseSkillUpload: async (file: File): Promise<{ skills: ParsedSkillDraft[]; warnings: string[] }> => {
+    const form = new FormData()
+    form.append("file", file)
+    const res = await fetch("/api/agents/skills/parse", {
+      method: "POST",
+      headers: getApiAuthHeaders(),
+      body: form,
+    })
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ message: "Could not read the skill file" }))
+      throw new Error(error.message || `HTTP ${res.status}`)
+    }
+    return res.json()
+  },
 
   generateAgentMcpKey: (id: string) =>
     request<{ key: string; prefix: string; createdAt: string }>(`/api/agents/${id}/mcp/key`, {

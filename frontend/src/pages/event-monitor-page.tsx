@@ -96,7 +96,7 @@ export function EventMonitorPage() {
     )
   }, [])
 
-  const { connected } = useWebSocket({ onMessage })
+  const { connected } = useWebSocket({ onMessage, history: 30 * 60 })
 
   useEffect(() => {
     if (!paused && scrollRef.current) {
@@ -132,7 +132,7 @@ export function EventMonitorPage() {
   const uniqueEvents = [...new Set(events.map((e) => e.event))]
 
   return (
-    <PageLayout title="Event monitor" description="Live WebSocket event stream from your WhatsApp sessions">
+    <PageLayout title="Event monitor" description="Live WebSocket events from your sessions, with the last 30 minutes replayed on open">
       <div className="space-y-6">
         <Alert>
           {connected ? (
@@ -212,7 +212,7 @@ export function EventMonitorPage() {
                 title={events.length === 0 ? "No events yet" : "No events match your filters"}
                 description={
                   events.length === 0
-                    ? "Events from your sessions will appear here as they arrive."
+                    ? "No events in the last 30 minutes. Send or receive a WhatsApp message to see them here."
                     : "Try a different search term or event type."
                 }
               />

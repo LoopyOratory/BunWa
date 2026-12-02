@@ -88,8 +88,13 @@ export function SessionDetailDialog({ session, open, onOpenChange }: Props) {
       } else {
         toast.error("Screenshot not available")
       }
-    } catch {
-      toast.error("Failed to load screenshot")
+    } catch (error) {
+      const message = error instanceof Error ? error.message : ""
+      toast.error(
+        /Protocol error|Internal error|Target closed/i.test(message)
+          ? "The session browser stopped responding. Restart the session and try again."
+          : "Failed to load screenshot",
+      )
     } finally {
       setLoadingScreenshot(false)
     }
