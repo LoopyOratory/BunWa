@@ -91,6 +91,8 @@ Pick one per session with `engine` in the session config, or change the default 
 - **Anti-ban sending policy:** per-minute/hour/day caps, cold-outreach timelock, new-chat quota,
   quiet hours, optional warm-up, per-session overrides. Blocked sends answer 429 with `Retry-After`.
 - **Webhooks:** global or per-session, HMAC-SHA256, idempotency, retries, message filters, SSRF guard.
+- **Dashboard:** sessions, analytics, live event monitor with a 30-minute replay, per-session
+  resource usage, agent replies and human handoff.
 - **MCP and n8n:** agent tools over HTTP or stdio, and an n8n node package.
 
 ## Send a message
@@ -103,6 +105,17 @@ curl -X POST "$BASE/api/sendText" -H "X-Api-Key: $BUNWA_API_KEY" \
 
 The same shape works for `sendImage`, `sendFile`, `sendVoice`, `sendVideo`, `sendLocation` and
 `sendPoll`. The interactive reference is at `http://localhost:3000/api-docs/`.
+
+## Dashboard
+
+The React dashboard at `http://localhost:3000/` is the operator view over the same API: sessions,
+analytics, the event monitor, resource usage and agent replies.
+
+- **Resources:** host load, memory and disk, plus RAM, CPU and disk per session. WEBJS sessions
+  report the Chrome processes that own their profile; BUNWEB sessions run inside the server and
+  show storage only. `GET /api/dashboard/resources` returns the same snapshot.
+- **Event monitor:** a live WebSocket feed that replays the last 30 minutes on open. The buffer is
+  held in memory and resets when the server restarts.
 
 ## Access and security
 
