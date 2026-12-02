@@ -13,7 +13,7 @@ Environment: local BunWa server `http://127.0.0.1:3001`, QA SQLite store, full G
 
 ## Passed
 
-- Full test suite: **898 passed / 4 skipped / 0 failed**, 902 tests across 111 files, 3,772 expectations, 21.59s.
+- Full test suite: **903 passed / 4 skipped / 0 failed**, 907 tests across 113 files, 3,790 expectations, ~17s.
 - WEBJS outbound to self: text, image, voice note, PDF document — all reached `ack: READ`.
 - WEBJS inbound on the chat-bound `calltest` session:
   - text message → human-paced reply in ~25s
@@ -75,12 +75,12 @@ Code-level controls observed:
 
 Gaps found:
 - **Secrets were world-readable**: `.env`, `qa.env`, WhatsApp `creds.json`, session index, and SQLite DB were mode 644. Fixed to 600; `.sessions` dirs to 700. API still 200 after change.
-- **Dashboard password is only 4 characters** and the username is a default-looking short name. Rate limiting helps but this is not acceptable if the dashboard is reachable.
-- **`BUNWA_KEY_ENCRYPTION_SECRET` is identical to `BUNWA_API_KEY`** in the current env. One leak decrypts sealed database secrets and gives API admin access. Rotate/separate both.
-- No TLS/reverse proxy in the current setup; Basic auth/API keys travel over plain HTTP on the local network. Do not expose port 3001 directly.
+- **Dashboard password was only 4 characters** and the username is a default-looking short name. Rate limiting helps but this is not acceptable if the dashboard is reachable. **Rotated to a 32-character random value stored in a 600 file; the old credential now returns 401.**
+- **`BUNWA_KEY_ENCRYPTION_SECRET` was identical to `BUNWA_API_KEY`** in an earlier env. They are now separate values; keep the encryption secret backed up because rotating it makes sealed keys unreadable.
+- No TLS/reverse proxy in the current setup; Basic auth/API keys travel over plain HTTP on the local network. Do not expose port 3001 directly. Security headers are now sent, and HSTS is opt-in with `BUNWA_ENABLE_HSTS=true` behind TLS.
 - Unofficial WhatsApp Web engines store plaintext session auth and carry account-ban/account-takeover risk; production should use the Cloud API or isolate the host tightly.
 - RAG/skills are injected into prompts without source trust boundaries; malicious knowledge uploads can prompt-inject the agent. Uploads require server-level auth, but admin accounts must be trusted.
-- No dependency audit, external penetration test, MFA, or key-rotation flow was run.
+- Dependency audit was run and the critical `cross-spawn` finding was fixed. **9 residual advisories remain** (4 high, 5 moderate), mostly inside Puppeteer's browser-download tooling and a transitive Zod copy; no external penetration test, MFA, or full key-rotation drill yet.
 
 ## Pending user tests
 
@@ -92,11 +92,11 @@ Gaps found:
 
 ## Code state at logging time
 
-Uncommitted:
-- `scripts/call-live.ts` — exit on Gemini live-socket close so it can be restarted with a fresh session.
-- `scripts/fish-bridge.ts` — optional `FISH_FREE_TTS=1` re-voice path using `s2.1-pro-free` (tested, too slow for live calls).
-- `src/core/engines/webjs/session.webjs.core.ts`
-- `src/structures/sessions.dto.ts`
-- `src/api/agents.routes.ts` — empty knowledge content now returns 400.
-- `scripts/_accept-watch.ts` (temporary QA helper)
-- `scripts/_qr_page.ts` (temporary pairing helper)
+Committed in `1b3ed9f` and pushed to `origin/main`:
+- Every environment variable and webhook header uses `BUNWA_*` / `X-BUNWA-*`; the legacy env alias and old localStorage key migration were removed.
+- Security headers, `Idempotency-Key` replay protection, consistent JSON errors and API 404 JSON.
+- Dashboard credential rotated; dependency audit fix (critical finding removed).
+- UI contrast, lazy loading and error-shape changes from the quality pass.
+- Temporary QA helpers (`scripts/_accept-watch.ts`, prior pairing helpers) are kept out of the product path where possible.
+
+Working tree is clean after the commit and frontend rebuild.
