@@ -85,13 +85,13 @@ USER bunwa
 ENV PORT=3000
 ENV WHATSAPP_DEFAULT_ENGINE=NOWEB
 ENV WHATSAPP_FILES_FOLDER=/app/.media
-ENV WAHA_LOCAL_STORE_BASE_DIR=/app/.sessions
-ENV WAHA_STORAGE_DIR=/app/data
+ENV BUNWA_LOCAL_STORE_BASE_DIR=/app/.sessions
+ENV BUNWA_STORAGE_DIR=/app/data
 ENV DATA_DIR=/app/data
 
 # ── production security defaults ─────────────────────────────────────────────
 # Override these in Coolify's Environment tab with real values.
-ENV WAHA_ALLOW_NO_AUTH=false
+ENV BUNWA_ALLOW_NO_AUTH=false
 
 EXPOSE 3000
 

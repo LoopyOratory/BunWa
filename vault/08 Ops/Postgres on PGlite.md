@@ -9,7 +9,7 @@ status: shipped
 
 # 🐘 Postgres on PGlite
 
-The Postgres driver (`WAHA_DATABASE_DRIVER=postgres`) had never run before 2026-09-29 — no
+The Postgres driver (`BUNWA_DATABASE_DRIVER=postgres`) had never run before 2026-09-29 — no
 deployment, CI job or test touched it. This note is the working recipe (embedded WASM Postgres, no
 Docker needed), the verified test matrix, and the two bugs the first live run surfaced.
 
@@ -17,17 +17,17 @@ Docker needed), the verified test matrix, and the two bugs the first live run su
 
 ```bash
 bun run postgres:dev                      # PGlite (PostgreSQL 18 in WASM) on 127.0.0.1:5432
-export WAHA_DATABASE_DRIVER=postgres
-export WAHA_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres
+export BUNWA_DATABASE_DRIVER=postgres
+export BUNWA_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres
 bun run src/main.ts                       # BunWa, engine + store on Postgres
-WAHA_DATABASE_URL=... bun run test:postgres   # 10 checks against any live Postgres
+BUNWA_DATABASE_URL=... bun run test:postgres   # 10 checks against any live Postgres
 ```
 
 ## What was verified (2026-09-29)
 
 | Layer | Result |
 |---|---|
-| Driver switch | `WAHA_DATABASE_DRIVER=postgres` selects `PostgresStorage`; missing URL throws a clear error |
+| Driver switch | `BUNWA_DATABASE_DRIVER=postgres` selects `PostgresStorage`; missing URL throws a clear error |
 | Schema migration | `init()` creates `contacts, chats, groups, messages, labels, labelAssociations, lid_map` |
 | All seven repositories | CRUD + upserts (`bun run test:postgres`, 10/10) |
 | Templates | `PostgresTemplateRepository`: REST create/list, session isolation, MCP `TemplateList` |
@@ -83,14 +83,14 @@ it is single-machine only, and port 5432 conflicts with a real Postgres if one i
 
 The Infrastructure page is a real switch — it writes the canonical keys when you save:
 
-- Save writes `WAHA_DATABASE_DRIVER` + `WAHA_DATABASE_URL` (built from the form; credentials
+- Save writes `BUNWA_DATABASE_DRIVER` + `BUNWA_DATABASE_URL` (built from the form; credentials
   percent-encoded, `?sslmode=require` when SSL is on).
 - Sessions **started after saving** use the new backend immediately; restart the server to apply it
   everywhere. Nothing is migrated — each backend keeps its own data.
 - **Test connection** (`POST /api/infra/database/test`) round-trips `select version()` against the
   posted settings (5s timeout) so bad credentials fail in the UI, not on the next session start.
-- A `WAHA_DB_TYPE=postgres` saved by an older build is honoured as a fallback: the URL is built from
-  the `WAHA_DB_*` fields when no explicit URL exists (a bare `WAHA_DATABASE_DRIVER=postgres` with no
+- A `BUNWA_DB_TYPE=postgres` saved by an older build is honoured as a fallback: the URL is built from
+  the `BUNWA_DB_*` fields when no explicit URL exists (a bare `BUNWA_DATABASE_DRIVER=postgres` with no
   fields still fails loudly — by design).
 
 Verified live: runtime flipped sqlite→postgres with no restart; the session started after the flip

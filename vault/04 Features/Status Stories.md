@@ -43,7 +43,7 @@ recipient list and retries failures rather than firing one send per contact.
 
 > Status *receiving* (someone else's status) is not exposed as an endpoint; new statuses surface
 > through the normal message/event stream depending on your ignore settings
-> (`WAHA_SESSION_CONFIG_IGNORE_STATUS`, [[Configuration Reference]]).
+> (`BUNWA_SESSION_CONFIG_IGNORE_STATUS`, [[Configuration Reference]]).
 
 ## Related
 

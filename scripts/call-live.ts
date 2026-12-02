@@ -415,7 +415,11 @@ async function main(): Promise<void> {
     socket.onerror = () => reject(new Error('live websocket error'));
     socket.onclose = (event) => {
       console.log(`live socket closed ${event.code}`);
-      if (!(event as any).__resolved) resolve();
+      // Gemini Live sessions have a finite lifetime (and close with 1008 when
+      // they expire). Keeping the SSE loop alive on a dead socket means the
+      // next call answers with silence. Exit so the supervisor can create a
+      // fresh live session before the next call.
+      process.exit(1);
     };
   });
 

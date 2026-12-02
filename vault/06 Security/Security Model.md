@@ -16,11 +16,11 @@ Five independent trust boundaries: **API callers**, **the dashboard**, **the API
 
 | Boundary | Credential | Notes |
 |---|---|---|
-| REST API | `X-Api-Key: $WAHA_API_KEY`, dashboard Basic credentials, or a per-session `sk_ses_...` key | master and Basic are admin-equivalent; session keys are scoped to one session and an action allowlist |
-| Dashboard UI | Basic `WAHA_DASHBOARD_USERNAME` / `WAHA_DASHBOARD_PASSWORD` | `GET /api/dashboard/login`, rate-limited 10/min; creds kept in `localStorage` |
+| REST API | `X-Api-Key: $BUNWA_API_KEY`, dashboard Basic credentials, or a per-session `sk_ses_...` key | master and Basic are admin-equivalent; session keys are scoped to one session and an action allowlist |
+| Dashboard UI | Basic `BUNWA_DASHBOARD_USERNAME` / `BUNWA_DASHBOARD_PASSWORD` | `GET /api/dashboard/login`, rate-limited 10/min; creds kept in `localStorage` |
 | `/api-docs` | optional Basic (`WHATSAPP_SWAGGER_USERNAME`/`PASSWORD`) | only installed when credentials are configured |
 | Chatwoot inbound webhook | **HMAC** over the raw body (`X-Chatwoot-Signature`) using the app's `webhookSecret` | no api-key middleware on `/webhook/chatwoot/:session`; falls back to an `account.id` comparison when no secret is set |
-| MCP | global `WAHA_API_KEY` or a per-session `sk_mcp_…` key | only the SHA-256 **hash** is stored; policy per session ([[MCP Server]]) |
+| MCP | global `BUNWA_API_KEY` or a per-session `sk_mcp_…` key | only the SHA-256 **hash** is stored; policy per session ([[MCP Server]]) |
 
 ## Authorisation (policies)
 
@@ -61,8 +61,8 @@ Applies to webhook delivery ([[Webhooks]]) and remote media/`file://`-style inpu
 - **HMAC-SHA256** signatures over raw bodies, hex-encoded, with timing-safe verification
   (`src/common/security/webhook-signing.ts`) — shared by outbound webhooks, Chatwoot inbound
   verification and idempotency keys.
-- `X-WAHA-Idempotency-Key` is stable per event so receivers can de-duplicate retries.
-- `X-WAHA-Delivery-Id` is stable across retries of one delivery.
+- `X-BUNWA-Idempotency-Key` is stable per event so receivers can de-duplicate retries.
+- `X-BUNWA-Delivery-Id` is stable across retries of one delivery.
 
 ## Secret handling
 
@@ -81,13 +81,13 @@ Applies to webhook delivery ([[Webhooks]]) and remote media/`file://`-style inpu
 | Rate limit (login) | 10/min |
 | Rate limit (MCP) | 60/min per key, configurable |
 | Body size | 10 MB `Content-Length` guard on `/api/*` |
-| CORS | `*` without credentials by default; explicit `WAHA_CORS_ORIGIN` enables credentialed CORS for those origins only |
+| CORS | `*` without credentials by default; explicit `BUNWA_CORS_ORIGIN` enables credentialed CORS for those origins only |
 | Path traversal | `isPathSafe()` on the dashboard static handler and on `GET /api/files/:session/:filename` (tested — `path-traversal.test.ts`) |
 | Error leakage | 500 bodies are generic; details go to logs and the audit trail |
 
 ## ⚠️ Operational cautions
 
-1. **Keyless access is opt-in** — with no `WAHA_API_KEY` set the API is **closed** unless
+1. **Keyless access is opt-in** — with no `BUNWA_API_KEY` set the API is **closed** unless
    `BUNWA_ALLOW_NO_AUTH=true` is set explicitly. The old default opened the API (and the MCP tool
    list) to anyone who could reach the port. Boot warns when no key is configured. The **MCP
    endpoint** applies the same policy (`src/common/auth-policy.ts`); `MCP_ENABLED=false` unmounts it
@@ -103,7 +103,7 @@ Applies to webhook delivery ([[Webhooks]]) and remote media/`file://`-style inpu
    (verified: an 11 MB chunked POST → `413`) — see [[Bun Runtime Adoption]].
 5. **Media URLs are bearer-free** once known: `GET /api/files/...` requires an API key, but S3 presigned
    URLs are valid for 1 h to anyone holding the link.
-6. **`/mcp` is outside the `/api/*` limiter** and, with no `WAHA_API_KEY` configured, **open** — check
+6. **`/mcp` is outside the `/api/*` limiter** and, with no `BUNWA_API_KEY` configured, **open** — check
    this before exposing the service publicly.
 
 ## Related

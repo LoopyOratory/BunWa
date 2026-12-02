@@ -26,12 +26,12 @@ Two independent decisions:
 **2 — which driver** (`NowebStorageFactoryCore.createStorage`):
 
 ```text
-WAHA_DATABASE_DRIVER = postgres | postgresql   →  PostgresStorage(WHATSAPP_SESSIONS_POSTGRESQL_URL || WAHA_DATABASE_URL)
+BUNWA_DATABASE_DRIVER = postgres | postgresql   →  PostgresStorage(WHATSAPP_SESSIONS_POSTGRESQL_URL || BUNWA_DATABASE_URL)
 anything else (default sqlite)                 →  Sqlite3Storage at <sessionDir>/store.sqlite3
 ```
 
-> The Infrastructure page writes `WAHA_DATABASE_DRIVER` + `WAHA_DATABASE_URL` when you save, so the
-> dashboard switch is real; a `WAHA_DB_TYPE=postgres` saved by an older build is honoured as a
+> The Infrastructure page writes `BUNWA_DATABASE_DRIVER` + `BUNWA_DATABASE_URL` when you save, so the
+> dashboard switch is real; a `BUNWA_DB_TYPE=postgres` saved by an older build is honoured as a
 > fallback. See [[Data and Storage#Database switches]].
 
 ## Interface

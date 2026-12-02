@@ -30,7 +30,7 @@ The dashboard's **Docs** page simply embeds `/api-docs/` in an iframe ([[Dashboa
 
 `src/swagger.ts` is a **statically authored** document for the routes it describes, and
 `src/openapi/route-coverage.ts` fills in everything it does not. It also auto-generates webhook
-payload schemas from the `WAHA_WEBHOOKS` list (first few lines of the file).
+payload schemas from the `BUNWA_WEBHOOKS` list (first few lines of the file).
 
 | | Spec | Reality |
 |---|---|---|

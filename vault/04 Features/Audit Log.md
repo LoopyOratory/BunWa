@@ -17,12 +17,12 @@ message sends and failures, webhook deliveries, and **auth failures**.
 > ✅ **Verified live 2026-09-29** — a full session lifecycle (create → start → QR → stop → delete)
 > produced `session_created` → `session_started` → `session_qr_generated` → `session_stopped` →
 > `session_deleted` rows, each carrying `sessionName`, `severity` and a timestamp (21 rows in a
-> fresh `${WAHA_STORAGE_DIR}` store). `GET /api/audit` accepted both the API key and dashboard
+> fresh `${BUNWA_STORAGE_DIR}` store). `GET /api/audit` accepted both the API key and dashboard
 > basic auth; the dashboard `/logs` page rendered the same rows.
 
 ## Storage
 
-- Engine: **`bun:sqlite`** at `${WAHA_STORAGE_DIR or ./data}/audit.db`, **WAL** mode.
+- Engine: **`bun:sqlite`** at `${BUNWA_STORAGE_DIR or ./data}/audit.db`, **WAL** mode.
 - The directory is auto-created by `AuditService` (this is the fresh-clone boot fix; without it the
   first run died with `SQLITE_CANTOPEN`).
 

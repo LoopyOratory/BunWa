@@ -35,7 +35,7 @@ describe('Infra config — PUT persists to .env', () => {
     process.chdir(originalCwd);
     rmSync(workdir, { recursive: true, force: true });
     delete process.env.BUNWA_API_KEY;
-    // The mirrored config keys are real runtime inputs now (WAHA_DB_TYPE is
+    // The mirrored config keys are real runtime inputs now (BUNWA_DB_TYPE is
     // honoured as a driver fallback) — clear them so other suites see a clean
     // environment.
     for (const key of [

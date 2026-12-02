@@ -75,15 +75,15 @@
   --chat-bubble-incoming:     #FFFFFF;
   --chat-bubble-incoming-text: #111B21;
 
-  --chat-accent:              #00A884;
-  --chat-accent-soft:         rgba(0, 168, 132, 0.10);
+  --chat-accent:              #00705a;
+  --chat-accent-soft:         rgba(0, 112, 90, 0.10);
   --chat-green:               #25D366;
   --chat-orange:              #F59E0B;
   --chat-red:                 #EA4335;
 
   --chat-text-primary:        #111B21;
-  --chat-text-secondary:      #667781;
-  --chat-text-tertiary:       #8696A0;
+  --chat-text-secondary:      #54656f;
+  --chat-text-tertiary:       #5c6b73;
   --chat-border:              #E9EDEF;
   --chat-border-strong:       #D1D7DB;
 

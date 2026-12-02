@@ -68,8 +68,8 @@ The most complete non-messaging surface:
 Presence events arrive on the WebSocket/webhook bus as `presence.update` ([[WebSocket Events]]).
 
 **Auto-online**: the base session class can mark you online whenever a session method runs, kept
-online for a window afterwards — `WAHA_PRESENCE_AUTO_ONLINE` (default true),
-`WAHA_PRESENCE_AUTO_ONLINE_DURATION_SECONDS` (default 25, matching WhatsApp Web's inactivity
+online for a window afterwards — `BUNWA_PRESENCE_AUTO_ONLINE` (default true),
+`BUNWA_PRESENCE_AUTO_ONLINE_DURATION_SECONDS` (default 25, matching WhatsApp Web's inactivity
 timeout). Implemented with the `@Activity()` decorator in `src/core/session/activity.ts`.
 
 ## LIDs (WhatsApp's new identity layer)

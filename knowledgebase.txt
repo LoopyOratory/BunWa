@@ -82,7 +82,7 @@ BunWa ships with:
     - Storage: Local filesystem or S3-compatible (AWS S3, MinIO, R2)
     - Session Index: .sessions-index.json (per-session config: webhooks,
       proxy, MCP policy, ignore rules)
-    - Audit DB: SQLite, separate from session DB, in WAHA_STORAGE_DIR
+    - Audit DB: SQLite, separate from session DB, in BUNWA_STORAGE_DIR
 
 Key design principle: every layer (database, storage, engine) is swappable
 via environment variables alone — no code changes needed to go from SQLite
@@ -111,7 +111,7 @@ src/
                             router mounting, dashboard static serving
   config.ts               — Configuration constants
   config.service.ts       — WhatsappConfigService: reads env vars
-                            (WAHA_API_KEY via getApiKey(), ports, CORS,
+                            (BUNWA_API_KEY via getApiKey(), ports, CORS,
                             excluded paths, etc.)
   version.ts              — VERSION object (2026.5.1, tier PLUS/CORE)
   helpers.ts               — Shared utility functions
@@ -221,7 +221,7 @@ src/
     mcp.server.ts                createMcpRouter(): mounts POST /mcp,
                                  builds a fresh McpServer + transport per
                                  request (stateless), validates API keys
-                                 (global WAHA_API_KEY or per-session
+                                 (global BUNWA_API_KEY or per-session
                                  sk_mcp_... hash), auto-scopes session-
                                  scoped tools, denies non-session-scoped
                                  tools to scoped keys (see Section 8,
@@ -256,8 +256,8 @@ src/
     api-key-auth.ts               apiKeyAuthMiddleware(): accepts X-Api-Key
                                  header or Basic Auth; both grant admin.
                                  Falls back to open access if no
-                                 WAHA_API_KEY is configured AND
-                                 WAHA_ALLOW_NO_AUTH is not "false". Logs
+                                 BUNWA_API_KEY is configured AND
+                                 BUNWA_ALLOW_NO_AUTH is not "false". Logs
                                  API_KEY_AUTH_FAILED to the audit log on
                                  bad credentials.
     basic-auth.ts                  Basic Auth for dashboard/API-docs
@@ -365,27 +365,27 @@ SERVER
   WHATSAPP_API_PORT (3000)
   WHATSAPP_API_SCHEMA (http)
   WHATSAPP_API_HOSTNAME (localhost)
-  WAHA_BASE_URL — override auto-generated base URL
+  BUNWA_BASE_URL — override auto-generated base URL
   TRUSTED_PROXIES — enables x-forwarded-for IP detection for rate limiter
-  WAHA_CORS_ORIGIN — comma-separated allowed origins (credentialed CORS)
+  BUNWA_CORS_ORIGIN — comma-separated allowed origins (credentialed CORS)
 
 AUTHENTICATION (IMPORTANT — this is the ONLY variable that gates auth)
-  WAHA_API_KEY — the real API key variable read by
+  BUNWA_API_KEY — the real API key variable read by
     WhatsappConfigService.getApiKey() (config.service.ts). Sent via the
     X-Api-Key header. *** NOTE: WHATSAPP_API_KEY does NOT exist as a
     variable the code reads for auth — that was a real, confirmed
     documentation bug in an earlier revision of CLAUDE.md, now fixed.
-    If WAHA_API_KEY is unset, the server falls back to open (no-auth)
-    access whenever WAHA_ALLOW_NO_AUTH is not explicitly "false". ***
-  WAHA_ALLOW_NO_AUTH (true) — set to "false" in production to reject all
+    If BUNWA_API_KEY is unset, the server falls back to open (no-auth)
+    access whenever BUNWA_ALLOW_NO_AUTH is not explicitly "false". ***
+  BUNWA_ALLOW_NO_AUTH (true) — set to "false" in production to reject all
     unauthenticated requests when no API key is set (fail-closed).
   WHATSAPP_API_KEY_EXCLUDE_PATH — comma-separated paths excluded from
     API-key auth (e.g. /api/health,/api/version)
 
 DASHBOARD
-  WAHA_DASHBOARD_ENABLED (true)
-  WAHA_DASHBOARD_USERNAME (admin)
-  WAHA_DASHBOARD_PASSWORD (admin)
+  BUNWA_DASHBOARD_ENABLED (true)
+  BUNWA_DASHBOARD_USERNAME (admin)
+  BUNWA_DASHBOARD_PASSWORD (admin)
 
 API DOCS (Scalar, NOT Swagger UI)
   WHATSAPP_SWAGGER_ENABLED (true) — serves at /api-docs
@@ -395,39 +395,39 @@ API DOCS (Scalar, NOT Swagger UI)
     _CONFIG_ADVANCED
 
 LOGGING
-  WAHA_LOG_LEVEL (info), WAHA_HTTP_LOG_LEVEL (info), WAHA_LOG_FORMAT
-    (PRETTY|JSON), DEBUG (1 = verbose Baileys), WAHA_DEBUG_MODE (false)
+  BUNWA_LOG_LEVEL (info), BUNWA_HTTP_LOG_LEVEL (info), BUNWA_LOG_FORMAT
+    (PRETTY|JSON), DEBUG (1 = verbose Baileys), BUNWA_DEBUG_MODE (false)
 
 ENGINE
   WHATSAPP_DEFAULT_ENGINE (NOWEB) — NOWEB or WEBJS
   CHROME_PATH / PUPPETEER_EXECUTABLE_PATH — REQUIRED for WEBJS
-  WAHA_PRINT_QR (true)
-  WAHA_CLIENT_DEVICE_NAME, WAHA_CLIENT_BROWSER_NAME (NOWEB)
+  BUNWA_PRINT_QR (true)
+  BUNWA_CLIENT_DEVICE_NAME, BUNWA_CLIENT_BROWSER_NAME (NOWEB)
 
 SESSION MANAGEMENT
   WHATSAPP_START_SESSION — comma-separated auto-start on boot
   WHATSAPP_RESTART_ALL_SESSIONS (false)
-  WAHA_AUTO_START_DELAY_SECONDS (0)
-  WAHA_WORKER_ID, WAHA_WORKER_RESTART_SESSIONS (true)
-  WAHA_VERSION — override tier (CORE or PLUS; PLUS is effectively always
+  BUNWA_AUTO_START_DELAY_SECONDS (0)
+  BUNWA_WORKER_ID, BUNWA_WORKER_RESTART_SESSIONS (true)
+  BUNWA_VERSION — override tier (CORE or PLUS; PLUS is effectively always
     active in this repo, see version.ts note above)
 
 PRESENCE
-  WAHA_PRESENCE_AUTO_ONLINE (true), _DURATION_SECONDS (25)
+  BUNWA_PRESENCE_AUTO_ONLINE (true), _DURATION_SECONDS (25)
 
 CHAT FILTERING (global defaults only — per-session ignore toggles in the
 dashboard are NOT yet applied by the engine, a known gap)
-  WAHA_SESSION_CONFIG_IGNORE_STATUS/GROUPS/CHANNELS/BROADCAST (false)
+  BUNWA_SESSION_CONFIG_IGNORE_STATUS/GROUPS/CHANNELS/BROADCAST (false)
 
 DATABASE
-  WAHA_DATABASE_DRIVER (sqlite) — sqlite | postgres | mongo
-  WAHA_SQLITE_PATH (.sessions/waha.db)
-  WAHA_DATABASE_URL — Postgres connection string
+  BUNWA_DATABASE_DRIVER (sqlite) — sqlite | postgres | mongo
+  BUNWA_SQLITE_PATH (.sessions/waha.db)
+  BUNWA_DATABASE_URL — Postgres connection string
   WHATSAPP_SESSIONS_POSTGRESQL_URL — alias
   WHATSAPP_SESSIONS_MONGO_URL
-  WAHA_DB_TYPE/_HOST/_PORT/_USERNAME/_NAME/_SSL — these are REPORTED-ONLY
+  BUNWA_DB_TYPE/_HOST/_PORT/_USERNAME/_NAME/_SSL — these are REPORTED-ONLY
     values used by the Infrastructure dashboard page; they do not
-    themselves select the driver (that's WAHA_DATABASE_DRIVER)
+    themselves select the driver (that's BUNWA_DATABASE_DRIVER)
 
 MEDIA
   WHATSAPP_FILES_FOLDER (/tmp/whatsapp-files)
@@ -438,22 +438,22 @@ MEDIA
 STORAGE — Local
   STORAGE_TYPE (local) — local | s3
   STORAGE_LOCAL_PATH (./data/media)
-  WAHA_LOCAL_STORE_BASE_DIR (.sessions) — base dir for auth data
-  WAHA_STORAGE_DIR (./data) — internal DBs (audit, templates)
+  BUNWA_LOCAL_STORE_BASE_DIR (.sessions) — base dir for auth data
+  BUNWA_STORAGE_DIR (./data) — internal DBs (audit, templates)
   DATA_DIR (./data)
   EXPORT_IMPORT_MAX_BACKUPS, STORAGE_IMPORT_MAX_BYTES (209715200),
     STORAGE_IMPORT_MAX_ENTRIES (100000)
   AUDIT_RETENTION_DAYS (90) — 0 or negative disables retention pruning
-  WAHA_STORAGE_TYPE / WAHA_STORAGE_LOCAL_PATH — legacy aliases
+  BUNWA_STORAGE_TYPE / BUNWA_STORAGE_LOCAL_PATH — legacy aliases
 
 STORAGE — S3 (set STORAGE_TYPE=s3)
   S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY,
     S3_ACCESS_KEY/S3_SECRET_KEY (legacy aliases), S3_BUCKET (waha-bun),
     S3_REGION (us-east-1)
-  WAHA_S3_* — WAHA-prefixed aliases used by the infra endpoint
+  BUNWA_S3_* — BunWa-prefixed aliases used by the infra endpoint
 
 WEBHOOK
-  WAHA_WEBHOOK_URL — default webhook for all sessions
+  BUNWA_WEBHOOK_URL — default webhook for all sessions
   WEBHOOK_SSRF_PROTECT (true) — SSRF protection on delivery
   SSRF_ALLOWED_HOSTS — comma-separated allow-list when SSRF protect is on
 
@@ -464,8 +464,8 @@ PROXY
 
 QUEUE / REDIS (reported-only, NO active backend — queue dependencies were
   removed from the codebase; setting these has no runtime effect)
-  WAHA_QUEUE_ENABLED (false), WAHA_REDIS_HOST (localhost),
-    WAHA_REDIS_PORT (6379), WAHA_REDIS_PASSWORD
+  BUNWA_QUEUE_ENABLED (false), BUNWA_REDIS_HOST (localhost),
+    BUNWA_REDIS_PORT (6379), BUNWA_REDIS_PASSWORD
 
 MCP
   MCP_READONLY (false) — read-only tool mode
@@ -481,7 +481,7 @@ HEALTH CHECK
 6. API SURFACE (WAHA-compatible)
 ================================================================================
 
-Base path: /api. Auth: X-Api-Key header (WAHA_API_KEY) or dashboard Basic
+Base path: /api. Auth: X-Api-Key header (BUNWA_API_KEY) or dashboard Basic
 Auth, both grant admin. Interactive docs at /api-docs (Scalar UI), raw
 OpenAPI JSON also served at /api-docs.
 
@@ -582,7 +582,7 @@ Cursor, custom MCP clients) can drive WhatsApp directly. Two transports:
   Contact (1): ContactCheckNumber (session-scoped)
 
 Auth model:
-  - Global key: WAHA_API_KEY. Full admin access to all tools/sessions.
+  - Global key: BUNWA_API_KEY. Full admin access to all tools/sessions.
   - Per-session key: sk_mcp_<hex>, generated via dashboard (Session
     Settings → MCP → Generate Key) or POST /api/sessions/:session/mcp/
     generate-key. Only a SHA-256 hash is stored server-side
@@ -767,12 +767,12 @@ Connection config formats (both shown with real values by the dashboard's
    not present in the slim image, against the wrong path) — switched to
    a `bun -e` fetch against /health.
 
-10. Documentation bug: WHATSAPP_API_KEY vs WAHA_API_KEY
+10. Documentation bug: WHATSAPP_API_KEY vs BUNWA_API_KEY
    CLAUDE.md (and, by extension, anyone following it) documented
    WHATSAPP_API_KEY as the auth variable. The code
-   (config.service.ts:getApiKey()) only ever reads WAHA_API_KEY. Setting
+   (config.service.ts:getApiKey()) only ever reads BUNWA_API_KEY. Setting
    only WHATSAPP_API_KEY silently leaves the server in open/no-auth mode
-   (since WAHA_API_KEY is then unset and WAHA_ALLOW_NO_AUTH defaults to
+   (since BUNWA_API_KEY is then unset and BUNWA_ALLOW_NO_AUTH defaults to
    allowing unauthenticated access) — confirmed live: with the wrong var
    set, every request succeeded regardless of the X-Api-Key header sent.
    Fixed the documentation; the code and .env.example were already
@@ -784,11 +784,11 @@ Connection config formats (both shown with real values by the dashboard's
 
 - Redis/BullMQ queue: environment variables exist and are reported by the
   Infrastructure dashboard page, but there is NO active queue backend
-  wired up — the dependencies were removed. Setting WAHA_QUEUE_ENABLED
+  wired up — the dependencies were removed. Setting BUNWA_QUEUE_ENABLED
   etc. has no runtime effect.
 - Per-session chat-filtering ignore toggles (ignore groups/channels/
   broadcast/status) shown in the dashboard's session settings are not
-  yet applied by the engine — only the global WAHA_SESSION_CONFIG_IGNORE_*
+  yet applied by the engine — only the global BUNWA_SESSION_CONFIG_IGNORE_*
   env vars take effect server-wide.
 - MCP stdio transport requires the BunWa source tree and session data to
   be locally accessible to the process spawning it — not viable against
@@ -836,7 +836,7 @@ Connection config formats (both shown with real values by the dashboard's
   cd bunwa
   PUPPETEER_SKIP_DOWNLOAD=true bun install
   cp .env.example .env
-  # edit .env — at minimum set WAHA_API_KEY for production use
+  # edit .env — at minimum set BUNWA_API_KEY for production use
   bun run src/main.ts
   # dashboard + API at http://localhost:3000 (default login admin/admin)
 
@@ -851,8 +851,8 @@ Connection config formats (both shown with real values by the dashboard's
 
   Coolify: New Resource → Application → Build Pack: Dockerfile →
     Dockerfile Target: Dockerfile.coolify → port 3000 → add persistent
-    volumes for /app/.sessions and /app/.media → set WAHA_API_KEY and
-    WAHA_ALLOW_NO_AUTH=false in Environment.
+    volumes for /app/.sessions and /app/.media → set BUNWA_API_KEY and
+    BUNWA_ALLOW_NO_AUTH=false in Environment.
 
 ================================================================================
 12. LICENSING SUMMARY

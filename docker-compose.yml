@@ -4,7 +4,7 @@
 #
 # Setup:
 #   cp .env.example .env    # set BUNWA_API_KEY (and BUNWA_ALLOW_NO_AUTH=false)
-#   The app also accepts the legacy WAHA_* spellings; compose itself requires
+#   The app also accepts the legacy BUNWA_* spellings; compose itself requires
 #   the BUNWA_* names below.
 #   docker compose -f docker-compose.yml up -d
 #

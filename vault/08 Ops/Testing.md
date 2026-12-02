@@ -95,7 +95,7 @@ Postgres — real, Docker, or the embedded PGlite server ([[Postgres on PGlite]]
 
 ```bash
 bun run postgres:dev                              # PGlite on 127.0.0.1:5432
-WAHA_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
+BUNWA_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
   bun run test:postgres
 ```
 

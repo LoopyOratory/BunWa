@@ -31,7 +31,7 @@ If your custom nodes live somewhere else, set `N8N_CUSTOM_EXTENSIONS` to that fo
 ## Prerequisites
 
 - A running BunWa server that n8n can reach, and its base URL (for example `http://localhost:3000` or `https://bunwa.example.com`).
-- The `WAHA_API_KEY` value configured on that server. BunWa also accepts the dashboard Basic credentials on API routes, but the API key is the supported path for automations.
+- The `BUNWA_API_KEY` value configured on that server. BunWa also accepts the dashboard Basic credentials on API routes, but the API key is the supported path for automations.
 
 ## Credentials
 
@@ -40,11 +40,11 @@ The `BunWa API` credential has two fields:
 | Field    | Description                                                                                 |
 | -------- | ------------------------------------------------------------------------------------------- |
 | Base URL | Address of the BunWa server, without a trailing slash. Defaults to `http://localhost:3000`. |
-| API Key  | The `WAHA_API_KEY` configured on the BunWa server. It is sent as the `x-api-key` header.    |
+| API Key  | The `BUNWA_API_KEY` configured on the BunWa server. It is sent as the `x-api-key` header.    |
 
 The credential test calls `GET /api/sessions`, an authenticated endpoint, so a wrong API key fails the test instead of silently passing.
 
-> **Use the master key, not a scoped key.** BunWa also offers per-session scoped keys (`sk_ses_...`, generated from a session's settings in the dashboard). Those only cover one session and its allowlisted actions — the credential test and every server-level operation reject them with `403 Forbidden`. Paste the server's master `WAHA_API_KEY` here instead.
+> **Use the master key, not a scoped key.** BunWa also offers per-session scoped keys (`sk_ses_...`, generated from a session's settings in the dashboard). Those only cover one session and its allowlisted actions — the credential test and every server-level operation reject them with `403 Forbidden`. Paste the server's master `BUNWA_API_KEY` here instead.
 
 ## Nodes
 
@@ -105,7 +105,7 @@ Selectable events:
 | Session Status     | `session.status`     |
 | State Change       | `state.change`       |
 
-The HMAC Secret field is optional. When it is set, BunWa signs each delivery with an `X-WAHA-Signature` header (HMAC-SHA256 over the raw body using this secret). The trigger outputs the webhook body, plus `event`, `deliveryId`, `retryCount` and `idempotencyKey` when BunWa sends them.
+The HMAC Secret field is optional. When it is set, BunWa signs each delivery with an `X-BUNWA-Signature` header (HMAC-SHA256 over the raw body using this secret). The trigger outputs the webhook body, plus `event`, `deliveryId`, `retryCount` and `idempotencyKey` when BunWa sends them.
 
 ## Operations reference
 

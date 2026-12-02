@@ -17,7 +17,7 @@ import { AuditService } from '../core/audit/audit.service';
 import { SessionManager } from '../core/manager.core';
 import { WhatsappConfigService } from '../config.service';
 
-// /ws used to check credentials on its own: it ignored WAHA_ALLOW_NO_AUTH=false,
+// /ws used to check credentials on its own: it ignored BUNWA_ALLOW_NO_AUTH=false,
 // refused per-session keys, and the dashboard sent its admin password in the
 // query string. It now follows the REST rules, pins a session key to its own
 // session, and the dashboard connects with a single-use ticket.
@@ -109,7 +109,7 @@ describe('authenticateWebSocket', () => {
     expect((await authenticateWebSocket(req, url, deps({ apiKey: undefined }))).ok).toBe(true);
   });
 
-  it('honours WAHA_ALLOW_NO_AUTH=false when no API key is configured', async () => {
+  it('honours BUNWA_ALLOW_NO_AUTH=false when no API key is configured', async () => {
     const { req, url } = upgrade();
     const result = await authenticateWebSocket(req, url, deps({ apiKey: undefined, allowNoAuth: false }));
     expect(result).toMatchObject({ ok: false, status: 401 });

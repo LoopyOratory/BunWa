@@ -101,7 +101,7 @@ describe('getDatabaseDriver: accepted values', () => {
     expect(svc.getDatabaseDriver()).toBe('sqlite');
   });
 
-  it('honours the WAHA_DB_TYPE dashboard fallback', () => {
+  it('honours the BUNWA_DB_TYPE dashboard fallback', () => {
     process.env.BUNWA_DB_TYPE = 'postgres';
     expect(svc.getDatabaseDriver()).toBe('postgres');
   });

@@ -849,7 +849,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                     </div>
                     <div className="space-y-2">
                       <Label>HMAC key</Label>
-                      <Input type="password" placeholder="Secret for X-WAHA-Signature" value={webhook.hmac?.key || ""} onChange={(e) => updateWebhook(wi, "hmac", { key: e.target.value })} className="w-full" />
+                      <Input type="password" placeholder="Secret for X-BUNWA-Signature" value={webhook.hmac?.key || ""} onChange={(e) => updateWebhook(wi, "hmac", { key: e.target.value })} className="w-full" />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-2">

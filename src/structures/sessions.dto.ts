@@ -15,9 +15,22 @@ export class GowsConfig {
   };
 }
 
+export class WebjsPairingConfig {
+  phoneNumber!: string;
+  showNotification?: boolean;
+  intervalMs?: number;
+}
+
 export class WebjsConfig {
   tagsEventsOn?: boolean;
   authTimeout?: number;
+  /**
+   * Start the session in phone-number pairing mode instead of QR mode.
+   * whatsapp-web.js must begin in this mode: requesting a code after the QR
+   * flow has started leaves the socket rotating QR refs and WhatsApp rejects
+   * the code ("Couldn't link device").
+   */
+  pairWithPhoneNumber?: WebjsPairingConfig;
 }
 
 export class ClientSessionConfig {

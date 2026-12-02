@@ -56,7 +56,7 @@ Events bridged onto the WAHA event bus: `qr`, `authenticated`, `auth_failure`, `
 `presence_changed`. Pairing codes come from `client.requestPairingCode()`.
 
 > ⚠️ Session data goes to a **hardcoded** `<cwd>/.sessions/webjs` (`WEBJS_SESSIONS_DIR`), ignoring
-> `WAHA_LOCAL_STORE_BASE_DIR` — the NOWEB manager's base dir does not apply here. If you relocate
+> `BUNWA_LOCAL_STORE_BASE_DIR` — the NOWEB manager's base dir does not apply here. If you relocate
 > session storage, WEBJS will not follow.
 
 ## Verified capability (2026-10-04, live session `loopy`)

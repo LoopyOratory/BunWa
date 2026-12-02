@@ -1,6 +1,6 @@
 # BunWa - WhatsApp HTTP API server with PostgreSQL
 # Self-contained deployment: BunWa plus postgres:17-alpine as the database.
-# WAHA_DATABASE_DRIVER=postgres makes the NOWEB session store (chats, messages,
+# BUNWA_DATABASE_DRIVER=postgres makes the NOWEB session store (chats, messages,
 # contacts, labels, ...) and the template repository use PostgreSQL.
 #
 # At startup BunWa logs the resolved storage (driver plus each target, password
@@ -9,11 +9,11 @@
 # first session start.
 #
 # Setup:
-#   cp .env.example .env    # set WAHA_API_KEY and POSTGRES_PASSWORD
+#   cp .env.example .env    # set BUNWA_API_KEY and POSTGRES_PASSWORD
 #   docker compose -f docker-compose.postgres.yml up -d
 #
 # The database publishes no ports; only bunwa can reach it on the compose
-# network. POSTGRES_PASSWORD is embedded in WAHA_DATABASE_URL, so use a
+# network. POSTGRES_PASSWORD is embedded in BUNWA_DATABASE_URL, so use a
 # URL-safe value (or percent-encode reserved characters like @ : / ? #).
 #
 # The API port is published on 127.0.0.1 only. Put a reverse proxy (Caddy,
@@ -28,14 +28,14 @@ services:
     env_file:
       - .env
     environment:
-      # Compose refuses to start when WAHA_API_KEY is unset or empty in .env.
-      WAHA_API_KEY: ${WAHA_API_KEY:?set WAHA_API_KEY in .env}
+      # Compose refuses to start when BUNWA_API_KEY is unset or empty in .env.
+      BUNWA_API_KEY: ${BUNWA_API_KEY:?set BUNWA_API_KEY in .env}
       # Downloaded media is ephemeral (about 180 s lifetime); keep it off the
       # read-only root filesystem and in the tmpfs mounted below.
       WHATSAPP_FILES_FOLDER: /tmp/whatsapp-files
       # Session store and templates follow this driver.
-      WAHA_DATABASE_DRIVER: postgres
-      WAHA_DATABASE_URL: postgres://bunwa:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/bunwa
+      BUNWA_DATABASE_DRIVER: postgres
+      BUNWA_DATABASE_URL: postgres://bunwa:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/bunwa
     depends_on:
       postgres:
         condition: service_healthy
@@ -46,7 +46,7 @@ services:
       # Auth state and the session index stay on disk regardless of the driver.
       - bunwa-sessions:/app/.sessions
       # audit.db and sending-limits.db are always local SQLite (neither follows
-      # WAHA_DATABASE_DRIVER); templates are in Postgres under this file, and
+      # BUNWA_DATABASE_DRIVER); templates are in Postgres under this file, and
       # templates.db would only appear here if the driver were sqlite.
       - bunwa-data:/app/data
     tmpfs:

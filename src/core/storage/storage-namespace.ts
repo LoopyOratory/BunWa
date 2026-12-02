@@ -11,8 +11,8 @@ import { join } from 'path';
  * is used only where no legacy directory exists (fresh installs), or once an
  * operator explicitly moves the data over.
  *
- * env vars keep their WAHA_* fallback through src/common/env-alias.ts; this
- * is the same policy for storage paths.
+ * Storage paths keep their own compatibility rule (`noweb` -> `bunweb`); do
+ * not confuse it with the environment-variable rename, which has no fallback.
  */
 export function resolveEngineStorageDir(baseDir: string): string {
   const canonical = join(baseDir, 'bunweb');

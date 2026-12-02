@@ -99,7 +99,7 @@ export class BunWaTrigger implements INodeType {
 				typeOptions: { password: true },
 				default: '',
 				description:
-					'Optional. When set, BunWa signs each delivery with X-WAHA-Signature (HMAC-SHA256 over the raw body using this secret).',
+					'Optional. When set, BunWa signs each delivery with X-BUNWA-Signature (HMAC-SHA256 over the raw body using this secret).',
 			},
 		],
 	};
@@ -107,7 +107,7 @@ export class BunWaTrigger implements INodeType {
 	async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {
 		const body = this.getBodyData();
 		const headers = this.getHeaderData() as IDataObject;
-		const event = (headers['x-waha-event'] as string) ?? (body.event as string) ?? 'unknown';
+		const event = (headers['x-bunwa-event'] as string) ?? (body.event as string) ?? 'unknown';
 		// Surfaced as `interactive` so a workflow can switch on
 		// {{ $json.interactive.selectedId }} instead of digging into _data.
 		const interactive = extractInteractiveResponse(body);
@@ -119,9 +119,9 @@ export class BunWaTrigger implements INodeType {
 						json: {
 							...body,
 							event,
-							deliveryId: headers['x-waha-delivery-id'] ?? undefined,
-							retryCount: headers['x-waha-retry-count'] ?? undefined,
-							idempotencyKey: headers['x-waha-idempotency-key'] ?? undefined,
+							deliveryId: headers['x-bunwa-delivery-id'] ?? undefined,
+							retryCount: headers['x-bunwa-retry-count'] ?? undefined,
+							idempotencyKey: headers['x-bunwa-idempotency-key'] ?? undefined,
 							...(interactive ? { interactive } : {}),
 						},
 					},

@@ -19,7 +19,7 @@ export function basicAuthMiddleware(username: string, password: string, excludeP
 
     const authHeader = c.req.header('authorization');
     if (!authHeader || !authHeader.startsWith('Basic ')) {
-      c.header('WWW-Authenticate', 'Basic realm="WAHA Dashboard"');
+      c.header('WWW-Authenticate', 'Basic realm="BunWa Dashboard"');
       return c.json({ statusCode: 401, message: 'Unauthorized' }, 401);
     }
 

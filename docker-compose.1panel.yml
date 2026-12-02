@@ -18,8 +18,8 @@
 #     with the commented host path alternative in the volumes section, or back
 #     up the Docker volume directory directly.
 #   - The service joins the existing 1panel-network, so sibling 1Panel app
-#     containers resolve by name. With WAHA_DATABASE_DRIVER=postgres, point
-#     WAHA_DATABASE_URL at the database container's name on that network:
+#     containers resolve by name. With BUNWA_DATABASE_DRIVER=postgres, point
+#     BUNWA_DATABASE_URL at the database container's name on that network:
 #     postgresql://user:pass@<container name>:5432/<db>. For a 1Panel
 #     PostgreSQL app installed as "postgresql" that hostname is `postgresql`,
 #     not `postgres`. Declaring the network without attaching the service is
@@ -29,7 +29,7 @@
 #     same tag on amd64 and arm64 hosts.
 #
 # Setup:
-#   cp .env.example .env    # set WAHA_API_KEY (and WAHA_ALLOW_NO_AUTH=false)
+#   cp .env.example .env    # set BUNWA_API_KEY (and BUNWA_ALLOW_NO_AUTH=false)
 #   docker compose -f docker-compose.1panel.yml up -d
 #
 # Moving versions:
@@ -49,8 +49,8 @@ services:
     env_file:
       - .env
     environment:
-      # Compose refuses to start when WAHA_API_KEY is unset or empty in .env.
-      WAHA_API_KEY: ${WAHA_API_KEY:?set WAHA_API_KEY in .env}
+      # Compose refuses to start when BUNWA_API_KEY is unset or empty in .env.
+      BUNWA_API_KEY: ${BUNWA_API_KEY:?set BUNWA_API_KEY in .env}
       # Downloaded media is ephemeral (about 180 s lifetime); keep it off the
       # read-only root filesystem and in the tmpfs mounted below.
       WHATSAPP_FILES_FOLDER: /tmp/whatsapp-files

@@ -103,8 +103,8 @@ SORT status ASC, file.name ASC
 - One interactive round-trip bug remains: `/api/send/buttons/reply` sends nothing; inbound taps
   (incl. `interactiveResponseMessage`) are now parsed into the structured `interactive` field —
   [[Known Gaps and Stubs]].
-- The Infrastructure page drives the session store directly: saving writes `WAHA_DATABASE_DRIVER` +
-  `WAHA_DATABASE_URL`, and a bare `WAHA_DB_TYPE=postgres` is honoured as a fallback. Test connection
+- The Infrastructure page drives the session store directly: saving writes `BUNWA_DATABASE_DRIVER` +
+  `BUNWA_DATABASE_URL`, and a bare `BUNWA_DB_TYPE=postgres` is honoured as a fallback. Test connection
   checks the settings before saving. See [[Configuration Reference#Database switches]] and [[Data and Storage]].
 - `/api-docs` documents **113** operations across 96 paths while the code mounts **~173** — [[API Docs|docs drift]].
 - Several completed subsystems are never wired in: plugins/hooks, the file-storage service, Postgres/Mongo auth repos — see [[Known Gaps and Stubs]].

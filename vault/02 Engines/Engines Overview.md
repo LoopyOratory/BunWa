@@ -87,7 +87,7 @@ Full list in [[Known Gaps and Stubs]].
 
 ## Plus tier vs Core
 
-Tier is detected at import time (`src/version.ts`): `WAHA_VERSION=CORE` forces Core; otherwise the
+Tier is detected at import time (`src/version.ts`): `BUNWA_VERSION=CORE` forces Core; otherwise the
 existence of `src/plus/` ⇒ Plus (and the last-resort fallback is Plus too). The engine-level
 difference is small and lives in `src/plus/session.noweb.plus.ts`:
 

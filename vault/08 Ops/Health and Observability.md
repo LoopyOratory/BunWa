@@ -40,7 +40,7 @@ graceful path, so use them only where a supervisor restarts the process.
 
 ## Workers
 
-`GET /api/workers` returns a WAHA-shaped single-worker list (worker id from `WAHA_WORKER_ID`) so
+`GET /api/workers` returns a WAHA-shaped single-worker list (worker id from `BUNWA_WORKER_ID`) so
 WAHA dashboards/clients keep working. There is **no real multi-worker architecture** in this fork —
 one process owns the sessions ([[OpenWA Parity]]).
 
@@ -48,8 +48,8 @@ one process owns the sessions ([[OpenWA Parity]]).
 
 - **pino** is used throughout; the bootstrap logger is `Bootstrap`, route modules create their own children
   (`InfraRoutes`, `SessionRoutes`, …).
-- Level from `WAHA_LOG_LEVEL` — setting it to `debug` also switches on `pino-pretty` for human-readable output.
-- `WAHA_LOG_FORMAT=PRETTY|JSON`, `WAHA_HTTP_LOG_LEVEL` for request-log verbosity.
+- Level from `BUNWA_LOG_LEVEL` — setting it to `debug` also switches on `pino-pretty` for human-readable output.
+- `BUNWA_LOG_FORMAT=PRETTY|JSON`, `BUNWA_HTTP_LOG_LEVEL` for request-log verbosity.
 - `DEBUG=1` turns on verbose Baileys logging (very noisy — for pairing problems only).
 - Uncaught exceptions and unhandled rejections are logged with stack traces before anything else.
 

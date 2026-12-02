@@ -20,7 +20,7 @@ Bun.serve
   │
   └─ Hono app.fetch
        1. logger()                        — request logging (pino)
-       2. cors()                          — WAHA_CORS_ORIGIN; wildcard unless an explicit origin is set
+       2. cors()                          — BUNWA_CORS_ORIGIN; wildcard unless an explicit origin is set
        3. rateLimit() on /api/*           — 200 req/min per client IP
        4. body-size guard on /api/*       — 413 above 10 MB
        5. onError(globalErrorHandler)     — maps exceptions → HTTP, hides 500 detail
@@ -38,7 +38,7 @@ Files: `src/middleware/rate-limit.ts`, `basic-auth.ts`, `api-key-auth.ts`, `poli
 ### 1–2. Logging and CORS
 
 `logger()` is applied to `*`. CORS is permissive (`*`, no credentials) by default; setting
-`WAHA_CORS_ORIGIN` to one or more comma-separated origins switches to credentialed CORS for
+`BUNWA_CORS_ORIGIN` to one or more comma-separated origins switches to credentialed CORS for
 exactly those origins. Exposed headers include `X-RateLimit-*` and `Retry-After`.
 
 ### 3. Rate limiting
@@ -63,7 +63,7 @@ are how Plus gating surfaces ([[Plus Tier]]).
 
 `apiKeyAuthMiddleware` (`src/middleware/api-key-auth.ts`) accepts **either**:
 
-- `X-Api-Key: <WAHA_API_KEY>` (timing-safe compare), **or**
+- `X-Api-Key: <BUNWA_API_KEY>` (timing-safe compare), **or**
 - `Authorization: Basic <dashboard user:pass>` — dashboard credentials are also admin-equivalent.
 
 It sets `c.get('user') = { isAdmin: true }` on success and writes failures to the audit log
@@ -72,7 +72,7 @@ It sets `c.get('user') = { isAdmin: true }` on success and writes failures to th
 | Escape | Effect |
 |---|---|
 | `WHATSAPP_API_KEY_EXCLUDE_PATH` | comma-separated path list that skips auth entirely |
-| no `WAHA_API_KEY` configured | requests are allowed **unless** `WAHA_ALLOW_NO_AUTH=false` |
+| no `BUNWA_API_KEY` configured | requests are allowed **only when** `BUNWA_ALLOW_NO_AUTH=true` |
 | `/ping`, `/health`, `/api/version` | public by design (their routers never install the middleware) |
 
 ### 7. Policies

@@ -216,6 +216,8 @@ export class WhatsappSessionWebJs extends WhatsappSession {
   private meInfo: MeInfo | null = null;
   /** Whether the account type (personal vs Business) has been probed. */
   private businessChecked = false;
+  /** Latest phone-number pairing code from the library's code mode. */
+  private pairingCode: string | null = null;
   private profilePicture: TtlCache<string | null> = new TtlCache({ stdTtl: 24 * 60 * 60 });
   private readyReconcileTimer: ReturnType<typeof setTimeout> | null = null;
   private readyReconcileStartedAt = 0;
@@ -336,7 +338,12 @@ export class WhatsappSessionWebJs extends WhatsappSession {
     // this the library loads the live build, inject() times out and code
     // pairing fails with CompanionHelloError.
     const webVersion = process.env.WEBJS_WEB_VERSION || WWEBJS_PINNED_VERSION;
-    const webVersionCacheDir = await ensureWebVersionCache(webVersion);
+    // Serving the cached index.html via request interception drops WhatsApp's
+    // COOP/COEP headers. Without cross-origin isolation SharedArrayBuffer is
+    // unavailable and WhatsApp disables calling ("missing_shared_array_buffer").
+    // WEBJS_DISABLE_CACHE=1 loads the live build, which sends the real headers.
+    const webVersionCacheDir =
+      process.env.WEBJS_DISABLE_CACHE === '1' ? null : await ensureWebVersionCache(webVersion);
     if (webVersionCacheDir) {
       // The HTML pin only decides what the browser is *served*. A service
       // worker left by a previous run can still hand the page the live build,
@@ -353,7 +360,12 @@ export class WhatsappSessionWebJs extends WhatsappSession {
       );
     }
 
+    const pairWithPhoneNumber = (this.sessionConfig as any)?.webjs?.pairWithPhoneNumber;
     this.client = new Client({
+      // Starting in code mode is required: requesting a code after the QR
+      // flow has begun leaves the socket rotating QR refs and WhatsApp
+      // rejects the code with "Couldn't link device".
+      ...(pairWithPhoneNumber ? { pairWithPhoneNumber } : {}),
       // whatsapp-web.js defaults to Chrome/101 on macOS 10.14. WhatsApp Web
       // reads that UA as too old for calls and shows "Your browser doesn't
       // support calling". Present a current desktop Chrome instead.
@@ -488,6 +500,14 @@ export class WhatsappSessionWebJs extends WhatsappSession {
           this.status !== BUNWASessionStatus.FAILED) {
         this.status = BUNWASessionStatus.STARTING;
       }
+    });
+
+    this.client.on('code', (code: string) => {
+      this.pairingCode = code;
+      if (this.status !== BUNWASessionStatus.WORKING) {
+        this.status = BUNWASessionStatus.SCAN_QR_CODE;
+      }
+      this.logger.info('Phone-number pairing code received');
     });
 
     this.client.on('auth_failure', (msg: string) => {
@@ -652,6 +672,7 @@ export class WhatsappSessionWebJs extends WhatsappSession {
       this.presences.clear();
       this.meInfo = null;
       this.businessChecked = false;
+      this.pairingCode = null;
       this.status = BUNWASessionStatus.STOPPED;
       // Media storage is built per session; closing it releases the expiry
       // sweeper (BUNWEB already did this).
@@ -764,6 +785,13 @@ export class WhatsappSessionWebJs extends WhatsappSession {
       throw new UnprocessableEntityException(
         `Can request code only in SCAN_QR_CODE status. The current status is ${this.status}`,
       );
+    }
+    // Sessions started with webjs.pairWithPhoneNumber receive their code from
+    // the library's code event. Return that exact code: it belongs to the
+    // socket's alt-linking flow, unlike a code requested mid-QR.
+    if (this.pairingCode) {
+      const code = this.pairingCode;
+      return { code: formatPairingCode(code), codeRaw: code, phoneNumber };
     }
     // Drive the alt-device-linking flow in the page instead of calling
     // client.requestPairingCode(): the library rethrows a serialized Error

@@ -17,7 +17,7 @@ with progress tracking.
 ## Templates
 
 `TemplateService` (`src/core/templates/template.service.ts`) — SQLite at
-`${WAHA_STORAGE_DIR or ./data}/templates.db`, WAL mode.
+`${BUNWA_STORAGE_DIR or ./data}/templates.db`, WAL mode.
 
 ```sql
 templates(id, sessionId, name, body, header, footer, createdAt, updatedAt,

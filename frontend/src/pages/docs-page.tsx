@@ -137,12 +137,12 @@ export function DocsPage() {
           <h1 className="mt-6 font-heading text-3xl font-semibold tracking-tight">BunWa</h1>
           <p className="mx-auto mt-3 max-w-2xl text-muted-foreground">
             A WhatsApp HTTP API on the Bun runtime, built with Hono, with the same REST surface as
-            WAHA Bun.
+            the WhatsApp HTTP API.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Pill icon={Zap}>Bun runtime</Pill>
             <Pill icon={Server}>Hono framework</Pill>
-            <Pill icon={Shield}>Same REST surface as WAHA-compatible BunWa</Pill>
+            <Pill icon={Shield}>Same REST surface as the WhatsApp HTTP API</Pill>
           </div>
                   {/* The generated reference lives outside this shell on purpose: it has
               its own navigation and auth, and framing it would nest scrolling. */}
@@ -352,7 +352,7 @@ export function DocsPage() {
         {/* Footer */}
         <footer className="border-t border-border pt-6 text-center text-sm text-muted-foreground">
           <p>BunWa, built with Bun, Hono, Baileys, and whatsapp-web.js.</p>
-          <p className="mt-1">Same REST surface as WAHA-compatible BunWa Bun (WhatsApp HTTP API).</p>
+          <p className="mt-1">Same REST surface as the WhatsApp HTTP API.</p>
         </footer>
       </div>
     </div>

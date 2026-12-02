@@ -66,8 +66,8 @@ Pass configuration with `-e` / the platform's env editor. Typical minimum:
 
 ```bash
 docker run -d --name bunwa -p 3000:3000 \
-  -e WAHA_API_KEY=your-secret \
-  -e WAHA_DASHBOARD_USERNAME=admin -e WAHA_DASHBOARD_PASSWORD=strong-pass \
+  -e BUNWA_API_KEY=your-secret \
+  -e BUNWA_DASHBOARD_USERNAME=admin -e BUNWA_DASHBOARD_PASSWORD=strong-pass \
   -e WHATSAPP_DEFAULT_ENGINE=NOWEB \
   -v /data/bunwa/sessions:/app/.sessions \
   -v /data/bunwa/data:/app/data \

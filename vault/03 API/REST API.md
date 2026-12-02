@@ -63,7 +63,7 @@ GET /api/dashboard/login   → dashboard credential check (rate-limited 10/min)
 POST /webhook/chatwoot/:session   → HMAC-verified instead of api-key protected
 ```
 
-Everything else needs credentials unless `WAHA_ALLOW_NO_AUTH` is not `false` *and* no `WAHA_API_KEY` is set
+Everything else needs credentials unless `BUNWA_ALLOW_NO_AUTH=true` *and* no `BUNWA_API_KEY` is set
 (development convenience — never ship that combination).
 
 ## Where to find what

@@ -86,7 +86,7 @@ shell: curl -sS -T ./ads.zip '<uploadUrl>'        → { id, size, mimetype, ... 
 MessageSendFile { chatId, file: "upload:<id>" }
 ```
 
-The ticket URL is built from `WAHA_BASE_URL`; set it to the public address or the link points at
+The ticket URL is built from `BUNWA_BASE_URL`; set it to the public address or the link points at
 the internal host.
 
 ## Session — `src/mcp/tools/session.tools.ts` (7)

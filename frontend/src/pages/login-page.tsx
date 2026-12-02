@@ -71,8 +71,8 @@ export function LoginPage() {
                   autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="admin"
-                  autoFocus
+                  placeholder="Your username"
+                  spellCheck={false}
                   required
                 />
               </div>
@@ -108,7 +108,7 @@ export function LoginPage() {
                 {loading ? (
                   <>
                     <Loader2 className="size-4 animate-spin" strokeWidth={1.75} />
-                    Signing in...
+                    Signing in…
                   </>
                 ) : (
                   "Sign in"

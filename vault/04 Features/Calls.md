@@ -158,7 +158,7 @@ falls back to Gemini Live. Set `BUNWA_CALL_FALLBACK=0` to disable that.
 
 Required environment:
 
-- `BUNWA_API_KEY` (or `WAHA_API_KEY`)
+- `BUNWA_API_KEY`
 - `FISH_API_KEY` and `FISH_AGENT_ID` for the default Fish path
 - `GEMINI_API_KEY` for the Gemini path or fallback
 
@@ -193,7 +193,7 @@ service. A reference agent is included:
 
 ```bash
 BUNWA_URL=http://127.0.0.1:3001 \
-WAHA_API_KEY=... SESSION=calltest \
+BUNWA_API_KEY=... SESSION=calltest \
 GEMINI_API_KEY=... FISH_API_KEY=... \
 bun run call:agent
 ```

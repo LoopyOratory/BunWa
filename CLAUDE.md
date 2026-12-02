@@ -64,13 +64,13 @@ Key env vars (see .env.example):
 | Variable | Default | Description |
 |----------|---------|-------------|
 | WHATSAPP_API_PORT | 3001 | HTTP server port |
-| WAHA_API_KEY | - | API key for programmatic access (required header: X-Api-Key) |
-| WAHA_DASHBOARD_USERNAME | - | Dashboard login username (no default) |
-| WAHA_DASHBOARD_PASSWORD | - | Dashboard login password (no default) |
+| BUNWA_API_KEY | - | API key for programmatic access (required header: X-Api-Key) |
+| BUNWA_DASHBOARD_USERNAME | - | Dashboard login username (no default) |
+| BUNWA_DASHBOARD_PASSWORD | - | Dashboard login password (no default) |
 | LOG_LEVEL | info | Logging verbosity |
 | MCP_ENABLED | true | Enable MCP server at POST /mcp |
-| WAHA_DB_TYPE | sqlite | Database driver (sqlite or postgres) |
-| WAHA_STORAGE_TYPE | local | Storage backend (local or s3) |
+| BUNWA_DB_TYPE | sqlite | Database driver (sqlite or postgres) |
+| BUNWA_STORAGE_TYPE | local | Storage backend (local or s3) |
 | WHATSAPP_DEFAULT_ENGINE | noweb | Default engine (noweb or webjs) |
 
 ## Code Conventions

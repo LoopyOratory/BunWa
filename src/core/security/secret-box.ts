@@ -9,12 +9,10 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypt
  */
 const PREFIX = 'enc:v1:';
 
-function masterKeySource(): 'explicit' | 'waha-api-key' | 'bunwa-api-key' | null {
-  // Reads the legacy WAHA_API_KEY name deliberately: this module must not
-  // depend on the env-alias proxy being installed (scripts import it too).
+function masterKeySource(): 'explicit' | 'api-key' | null {
+  // This module must not depend on the env-alias bootstrap: scripts import it too.
   if (process.env.BUNWA_KEY_ENCRYPTION_SECRET) return 'explicit';
-  if (process.env.WAHA_API_KEY) return 'waha-api-key';
-  if (process.env.BUNWA_API_KEY) return 'bunwa-api-key';
+  if (process.env.BUNWA_API_KEY) return 'api-key';
   return null;
 }
 
@@ -30,7 +28,6 @@ export function usingEncryptionKeyFallback(): boolean {
 function masterKey(): Buffer {
   const secret =
     process.env.BUNWA_KEY_ENCRYPTION_SECRET ||
-    process.env.WAHA_API_KEY ||
     process.env.BUNWA_API_KEY ||
     '';
   if (!secret) {
@@ -48,7 +45,6 @@ export function isSealedSecret(value: string): boolean {
 export function encryptionConfigured(): boolean {
   return Boolean(
     process.env.BUNWA_KEY_ENCRYPTION_SECRET ||
-      process.env.BUNWA_API_KEY ||
       process.env.BUNWA_API_KEY,
   );
 }
@@ -88,7 +84,7 @@ export function openSecret(value: string): string {
   } catch {
     // GCM authentication failed: this was sealed under a different master key.
     // Say so instead of leaking a generic crypto error, because the usual cause
-    // is WAHA_API_KEY (or BUNWA_KEY_ENCRYPTION_SECRET) being rotated after the
+    // is BUNWA_API_KEY (or BUNWA_KEY_ENCRYPTION_SECRET) being rotated after the
     // value was sealed, and the recovery is restore-the-old-secret or re-issue.
     throw new Error(
       'Sealed secret cannot be decrypted — it was sealed under a different master key. ' +

@@ -15,7 +15,7 @@ export function createWorkersRouter(): Hono {
     const sessions = await manager.getSessions();
     
     return c.json([{
-      name: 'WAHA',
+      name: 'BunWa',
       apiUrl: c.req.url.replace(/\/api\/workers$/, ''),
       engine: normalizeBunwaEngine(process.env.WHATSAPP_DEFAULT_ENGINE),
       version: VERSION.version || '2026.5.1',

@@ -417,7 +417,7 @@ class ChatRuntimeService {
       ? this.makeRecorderImpl(agentId, chatId)
       : new RuntimeRecorder({
           baseUrl: process.env.BUNWA_URL || 'http://127.0.0.1:3001',
-          apiKey: process.env.BUNWA_API_KEY || process.env.WAHA_API_KEY || '',
+          apiKey: process.env.BUNWA_API_KEY || process.env.BUNWA_API_KEY || '',
           agentId,
           contact: chatId,
           fetchImpl: this.fetchImpl,

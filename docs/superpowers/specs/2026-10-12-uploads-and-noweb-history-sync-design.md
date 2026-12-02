@@ -44,7 +44,7 @@ returned once, in the URL.
 | `UPLOAD_MAX_BYTES` | `104857600` (100 MB) | cap for one upload (WhatsApp documents allow more; 100 MB keeps memory sane) |
 | `UPLOAD_TTL_SECONDS` | `86400` | how long an upload is kept |
 | `UPLOAD_TICKET_TTL_SECONDS` | `900` | how long a ticket URL is valid |
-| `WAHA_BASE_URL` (existing) | derived from the request | used to build absolute ticket URLs; falls back to the request origin |
+| `BUNWA_BASE_URL` (existing) | derived from the request | used to build absolute ticket URLs; falls back to the request origin |
 
 The global `maxRequestBodySize` rises to `UPLOAD_MAX_BYTES`, but the existing fast
 `Content-Length` check keeps **10 MB for every `/api/*` route except the two upload routes**. The

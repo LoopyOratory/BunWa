@@ -19,12 +19,12 @@ practice it is always PLUS.
 `getWAHAVersion()` in `src/version.ts`:
 
 ```text
-WAHA_VERSION=CORE   → CORE      (explicit override)
+BUNWA_VERSION=CORE   → CORE      (explicit override)
 src/plus/ exists    → PLUS      (this repo has it)
 otherwise           → PLUS      (the fallback is Plus too)
 ```
 
-So `VERSION.tier` is `PLUS` unless you deliberately strip `src/plus/` and set `WAHA_VERSION=CORE`.
+So `VERSION.tier` is `PLUS` unless you deliberately strip `src/plus/` and set `BUNWA_VERSION=CORE`.
 The tier is used in exactly two places: `manager.core.ts` (engine selection) and an info log /
 `/api/workers`.
 
@@ -35,7 +35,7 @@ The tier is used in exactly two places: `manager.core.ts` (engine selection) and
 | **Profile picture write** | `PUT /api/:session/profile/picture`, `DELETE /api/:session/profile/picture` — Core throws `AvailableInPlusVersion`; Plus overrides them in `src/plus/session.noweb.plus.ts` with Baileys' `updateProfilePicture` / `removeProfilePicture` |
 | **Button header media** | `uploadMedia()` — Plus uses `prepareWAMessageMedia` + `sock.waUploadToServer` so `sendButtons` can carry a header image. Without it, `sendButtons` header images fail |
 | **Channel message preview** | throws `AvailableInPlusVersion` because the Argo decoder is missing — see [[Channels and Labels]] |
-| **S3 media storage** | `src/plus/storage/s3/S3MediaStorage.ts` — **Bun's built-in S3 client** (no AWS SDK dependency): Put/Get/Delete + **presigned GET URLs** (1 h), key `{session}/{messageId}.{ext}`, `exists()` via HEAD. Selected by `WAHA_STORAGE_TYPE=s3`; path-style addressing for custom endpoints (MinIO), virtual-hosted for AWS. Note: the factory imports it dynamically **regardless of tier**, so it works in a Core build if the folder is present |
+| **S3 media storage** | `src/plus/storage/s3/S3MediaStorage.ts` — **Bun's built-in S3 client** (no AWS SDK dependency): Put/Get/Delete + **presigned GET URLs** (1 h), key `{session}/{messageId}.{ext}`, `exists()` via HEAD. Selected by `BUNWA_STORAGE_TYPE=s3`; path-style addressing for custom endpoints (MinIO), virtual-hosted for AWS. Note: the factory imports it dynamically **regardless of tier**, so it works in a Core build if the folder is present |
 
 The gating mechanism is a pair of exception classes (`AvailableInPlusVersion`,
 `AvailableInPlusVersionAll`) in `src/core/exceptions.ts`, mapped to 4xx by the error handler.

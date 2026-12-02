@@ -64,7 +64,7 @@ feature rounds and the patch with fixes inside a round. See
   type where SQLite filters it. Both now match the SQLite contract, covered by
   the shared conformance suite.
 - The chat route reports an unreachable database as a database problem and points
-  at `WAHA_DATABASE_URL`, instead of the generic store message.
+  at `BUNWA_DATABASE_URL`, instead of the generic store message.
 - The sessions list account column populates from the session detail payload
   rather than always showing a dash.
 
@@ -92,7 +92,7 @@ deployment work done against a live shop deployment.
   `Retry-After`. Endpoints: `GET` and `PUT /api/sessions/:session/policy`, plus
   `GET /api/sessions/:session/policy/usage`.
 - **Per-session REST API keys** with action allowlists, modelled on the existing
-  per-session MCP keys. The master `WAHA_API_KEY` and dashboard credentials keep
+  per-session MCP keys. The master `BUNWA_API_KEY` and dashboard credentials keep
   full admin; scoped keys are limited to their own session and their listed
   actions, cannot reach any server level route, cannot manage keys, and are
   stored hashed. Managed from the session settings Access tab.
@@ -163,7 +163,7 @@ deployment work done against a live shop deployment.
 - **`POST /api/sendSticker` always failed** with a 400: its route had no
   `:session` path parameter for the session resolver.
 - **`GET /api/messages` returned an empty array** instead of messages.
-- **An unknown `WAHA_DATABASE_DRIVER` silently used SQLite.** Unrecognised values
+- **An unknown `BUNWA_DATABASE_DRIVER` silently used SQLite.** Unrecognised values
   now stop the boot and name the accepted values.
 - **The dashboard sent a hardcoded `x-api-key`**, which broke every data call on
   a server with a real key set.

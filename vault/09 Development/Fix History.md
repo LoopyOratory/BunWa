@@ -153,7 +153,7 @@ Two real bugs surfaced and were fixed along the way:
 
 | Item | Detail |
 |---|---|
-| The trap | The Infrastructure page saved only `WAHA_DB_*` keys, which the runtime never read — picking PostgreSQL silently kept SQLite. Saving now also writes `WAHA_DATABASE_DRIVER` + `WAHA_DATABASE_URL` (derived from the form), and an older build's `WAHA_DB_TYPE=postgres` is honoured as a runtime fallback. |
+| The trap | The Infrastructure page saved only `BUNWA_DB_*` keys, which the runtime never read — picking PostgreSQL silently kept SQLite. Saving now also writes `BUNWA_DATABASE_DRIVER` + `BUNWA_DATABASE_URL` (derived from the form), and an older build's `BUNWA_DB_TYPE=postgres` is honoured as a runtime fallback. |
 | New | `POST /api/infra/database/test` — `select version()` round-trip against the posted settings (5s timeout). Dashboard: live "Runtime" badge, password field with reveal toggle, Test connection button. |
 | Pitfall found | Launching `bun run src/main.ts` from a cwd other than the repo root compiles without the repo `tsconfig.json` (Bun resolves it from the working directory) and crashes at import time (`reflect-metadata` TypeError in class-transformer). Run from the app directory, like `scripts/start.sh`. |
 | Verified | Live 2026-09-29: runtime flips without a restart; a session started after the flip created all seven store tables in Postgres (PGlite); flipping back wrote `store.sqlite3` for the next session; `bun test` 190/0. |
@@ -289,7 +289,7 @@ An outside audit (ChatGPT) listed problems; each was checked against the code be
 | Chat mute | No engine implemented it (always 400) | NOWEB `chatModify({ mute })`, WEBJS `muteChat`; WEBJS also gained archive, unarchive and mark unread |
 | Channel facets | `views` / `countries` / `categories` answered `[]` | Fixed lists in `src/core/channels/directory.ts` |
 | Sending limits | 0 blocked all sends; a 14-day warm-up scaled every cap down (2 meant 1) | Limits are literal, 0 = no limit, warm-up is opt-in (`SEND_WARMUP_DAYS` default 0) |
-| Dashboard login | README promised admin/admin, code had no default: login accepted anything, then every call failed | Login answers 401 naming `WAHA_DASHBOARD_USERNAME` / `WAHA_DASHBOARD_PASSWORD`; docs corrected |
+| Dashboard login | README promised admin/admin, code had no default: login accepted anything, then every call failed | Login answers 401 naming `BUNWA_DASHBOARD_USERNAME` / `BUNWA_DASHBOARD_PASSWORD`; docs corrected |
 | Per-session ignore | Dashboard `ignore` settings were saved but never applied | Merged over server defaults, applied live, WEBJS filters too (commit `7aef4b8`) |
 
 New: the **Analytics** page (`/analytics`, `GET /api/dashboard/analytics`, `/calendar`, `/errors`) with

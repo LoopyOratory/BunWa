@@ -52,8 +52,8 @@ buildClient()
 Notable socket options (`getSocketConfig()`):
 
 - **Browser spoofing** via `Browsers.macOS(...)`-style values driven by
-  `sessionConfig.client.browserName` / `deviceName` (env defaults `WAHA_CLIENT_BROWSER_NAME`,
-  `WAHA_CLIENT_DEVICE_NAME`).
+  `sessionConfig.client.browserName` / `deviceName` (env defaults `BUNWA_CLIENT_BROWSER_NAME`,
+  `BUNWA_CLIENT_DEVICE_NAME`).
 - `syncFullHistory` from `noweb.store.fullSync` (**defaults to true when unset**, since 2026-10-13); with it on, `shouldSyncHistoryMessage: () => true`, because Baileys' default skips `FULL` batches. `markOnlineOnConnect` from `noweb.markOnline` (default `true`).
 - 30 s query and keepalive timeouts, retry caches.
 

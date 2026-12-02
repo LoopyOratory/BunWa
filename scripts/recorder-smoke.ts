@@ -15,7 +15,7 @@ for (const item of raw) {
   env[item.slice(0, i)] = item.slice(i + 1);
 }
 const BASE = 'http://127.0.0.1:3001';
-const KEY = env.WAHA_API_KEY; // legacy spelling on purpose: the alias must map it.
+const KEY = env.BUNWA_API_KEY;
 
 async function api(path: string, init: RequestInit = {}): Promise<any> {
   const res = await fetch(`${BASE}${path}`, {

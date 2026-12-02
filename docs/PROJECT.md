@@ -156,7 +156,7 @@ scripts/                  # start.sh · dev.sh · build-frontend.sh
 
 - **Bun 1.4.0** adopted: `bunfig.toml` → `[install] linker="isolated" globalStore=true`
   (isolated linker + global virtual store ≈7× faster warm installs); `engines.bun >=1.4.0`
-- **Fresh-clone boot fix**: `AuditService` auto-creates `WAHA_STORAGE_DIR` (default `./data`)
+- **Fresh-clone boot fix**: `AuditService` auto-creates `BUNWA_STORAGE_DIR` (default `./data`)
   — kills the `SQLITE_CANTOPEN` crash on first run; `start.sh` also mkdir's it.
 - Verified: fresh clone → install (508 pkgs, 9.4s) → boot without manual steps → `97/97` tests.
 
@@ -190,7 +190,7 @@ bun run typecheck && bun run lint
 # Docs: http://localhost:3000/api-docs · MCP: POST /mcp
 ```
 
-Env essentials: `WAHA_API_KEY` (auth), `WAHA_STORAGE_DIR` (data dir, default ./data),
+Env essentials: `BUNWA_API_KEY` (auth), `BUNWA_STORAGE_DIR` (data dir, default ./data),
 `AUDIT_RETENTION_DAYS`, S3 creds for media, Chatwoot config for integration.
 
 ---

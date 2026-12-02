@@ -35,7 +35,7 @@ SessionConfig.webhooks[] = {
 
 Two layers of subscription:
 
-- **Global** — `WAHA_WEBHOOK_URL` receives `session.status`, `message`, `message.any` for every session
+- **Global** — `BUNWA_WEBHOOK_URL` receives `session.status`, `message`, `message.any` for every session
   (`subscribeGlobalWebhooks`).
 - **Per session** — the `webhooks[]` array, re-synced whenever settings are saved
   (`resyncWebhooks`; commit `a8097da` fixed webhooks silently detaching after a settings save).
@@ -62,16 +62,16 @@ event emitted
 ### Headers sent
 
 ```text
-X-WAHA-Event              event name
-X-WAHA-Session            session name
-X-WAHA-Timestamp          ISO timestamp
-X-WAHA-Delivery-Id        unique per attempt (stable across retries)
-X-WAHA-Idempotency-Key    sha256(event:session:data) first 32 hex — stable per event
-X-WAHA-Retry-Count        attempt number
-X-WAHA-Signature          HMAC-SHA256 hex, only when hmac.key is set
+X-BUNWA-Event              event name
+X-BUNWA-Session            session name
+X-BUNWA-Timestamp          ISO timestamp
+X-BUNWA-Delivery-Id        unique per attempt (stable across retries)
+X-BUNWA-Idempotency-Key    sha256(event:session:data) first 32 hex — stable per event
+X-BUNWA-Retry-Count        attempt number
+X-BUNWA-Signature          HMAC-SHA256 hex, only when hmac.key is set
 ```
 
-Custom headers are allowed, except names starting with `X-WAHA-` and `Content-Type`.
+Custom headers are allowed, except names starting with `X-BUNWA-` and `Content-Type`.
 
 ### Retries
 
@@ -87,7 +87,7 @@ defaults: attempts = 3, delaySeconds = 2; attempts = 0 means one try, no retry
 ```
 
 Each attempt has a 10 s timeout. `GET` subscriptions receive the payload as `?payload=<json>` and
-still carry the `X-WAHA-*` headers, the signature and custom headers (only `Content-Type` is dropped).
+still carry the `X-BUNWA-*` headers, the signature and custom headers (only `Content-Type` is dropped).
 
 ### HMAC signing
 

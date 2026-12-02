@@ -16,11 +16,11 @@ import { extractDocumentText } from '../core/knowledge/extract';
 import { isAnalyticsChannel, isAnalyticsRange, resolveAnalyticsWindow } from '../core/agent/agent.analytics';
 
 function badRequest(c: Context, message: string) {
-  return c.json({ error: message }, 400);
+  return c.json({ statusCode: 400, message, error: message }, 400);
 }
 
 function notFound(c: Context, message = 'Not found') {
-  return c.json({ error: message }, 404);
+  return c.json({ statusCode: 404, message, error: message }, 404);
 }
 
 /** Strip stored key material; the browser only needs metadata. */
@@ -501,9 +501,16 @@ export function createAgentsRouter(): Hono {
     policiesMiddleware(CanServer(Action.Manage)),
     async (c) => {
       const body = await c.req.json().catch(() => ({}));
-      if (!body?.name || !body?.content) return badRequest(c, 'name and content are required');
+      if (
+        typeof body?.name !== 'string' ||
+        !body.name.trim() ||
+        typeof body?.content !== 'string' ||
+        !body.content.trim()
+      ) {
+        return badRequest(c, 'name and non-empty content are required');
+      }
       const source = await agentService.addKnowledge(c.req.param('id'), {
-        name: String(body.name),
+        name: body.name.trim(),
         kind: body.kind === 'url' || body.kind === 'file' ? body.kind : 'text',
         content: String(body.content),
         metadata: body.metadata && typeof body.metadata === 'object' ? body.metadata : {},

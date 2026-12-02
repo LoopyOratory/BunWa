@@ -106,7 +106,7 @@ is still in `_data`, so nothing is lost — it just is not surfaced).
 ## Anti-ban tooling — ✅ shipped (2026-09-29)
 
 The sending policy is live: `SendingPolicyService` in `src/core/sending-policy/` persists counters
-in `${WAHA_STORAGE_DIR}/sending-limits.db` (bun:sqlite, WAL) and gates every outbound message at
+in `${BUNWA_STORAGE_DIR}/sending-limits.db` (bun:sqlite, WAL) and gates every outbound message at
 the NOWEB engine's send methods, so REST, bulk and MCP are all covered.
 
 Shipped controls: per-minute/hour/day caps (`SEND_MAX_PER_*`), reachout timelock between distinct

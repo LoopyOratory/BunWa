@@ -25,15 +25,19 @@ function parseSse(body: string): object[] {
 describe('MCP endpoint (Streamable-HTTP JSON-RPC)', () => {
   let app: Hono;
   let savedKey: string | undefined;
+  let savedAllowNoAuth: string | undefined;
 
   beforeAll(() => {
     configureContainer();
     const sessionManager = container.resolve(SessionManager);
 
     // Build the same router main.ts uses, but don't require an API key so
-    // tests 1–3 pass without auth. Test 4 sets a key and rebuilds.
+    // tests 1–3 pass without auth. Test 4 sets a key and rebuilds. Keyless
+    // access is explicit now; the production default is closed.
     savedKey = process.env.BUNWA_API_KEY;
+    savedAllowNoAuth = process.env.BUNWA_ALLOW_NO_AUTH;
     delete process.env.BUNWA_API_KEY;
+    process.env.BUNWA_ALLOW_NO_AUTH = 'true';
 
     const router = createMcpRouter(sessionManager);
     app = new Hono();
@@ -44,6 +48,8 @@ describe('MCP endpoint (Streamable-HTTP JSON-RPC)', () => {
     if (savedKey !== undefined) {
       process.env.BUNWA_API_KEY = savedKey;
     }
+    if (savedAllowNoAuth !== undefined) process.env.BUNWA_ALLOW_NO_AUTH = savedAllowNoAuth;
+    else delete process.env.BUNWA_ALLOW_NO_AUTH;
   });
 
   // Helper — POST a JSON-RPC request to /mcp, return parsed payloads
@@ -140,7 +146,7 @@ describe('MCP endpoint (Streamable-HTTP JSON-RPC)', () => {
   });
 
   describe('auth', () => {
-    it('rejects tools/call when WAHA_API_KEY is set and not provided', async () => {
+    it('rejects tools/call when BUNWA_API_KEY is set and not provided', async () => {
       const oldKey = process.env.BUNWA_API_KEY;
 
       // Set a test key and rebuild the router so it reads the key at mount time

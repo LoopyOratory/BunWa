@@ -14,7 +14,7 @@ the classic "I backed up the wrong folder" incident.
 ## On-disk layout
 
 ```text
-<WAHA_LOCAL_STORE_BASE_DIR or ./.sessions>       # session auth + index
+<BUNWA_LOCAL_STORE_BASE_DIR or ./.sessions>       # session auth + index
 ├── .sessions-index.json                         # every session's config + last known _status
 ├── noweb/<session>/                             # NOWEB engine data
 │   ├── creds.json, app-state-sync-*.json, ...   # Baileys multi-file auth state
@@ -22,15 +22,15 @@ the classic "I backed up the wrong folder" incident.
 └── webjs/                                       # whatsapp-web.js LocalAuth (clientId = session)
 └── chatwoot-apps.json                           # Chatwoot app configs (JSON file repo)
 
-<WAHA_STORAGE_DIR or ./data>                     # internal databases
+<BUNWA_STORAGE_DIR or ./data>                     # internal databases
 ├── audit.db                                     # audit log (bun:sqlite, WAL)
 └── templates.db                                 # message templates (bun:sqlite, WAL)
 
-<WAHA_STORAGE_LOCAL_PATH | WHATSAPP_FILES_FOLDER | /tmp/whatsapp-files>
+<BUNWA_STORAGE_LOCAL_PATH | WHATSAPP_FILES_FOLDER | /tmp/whatsapp-files>
 └── <session>/<messageId>.<ext>                  # downloaded/outgoing media, ~180 s lifetime
 ```
 
-`AuditService` creates `WAHA_STORAGE_DIR` if missing (that is the fresh-clone boot fix — it used to
+`AuditService` creates `BUNWA_STORAGE_DIR` if missing (that is the fresh-clone boot fix — it used to
 crash with `SQLITE_CANTOPEN` on first run), and `scripts/start.sh` also `mkdir -p data`.
 
 ## The two message stores (NOWEB)
@@ -66,19 +66,19 @@ See [[Session Stores]] for the driver matrix and the per-repository file list.
 ## Database switches
 
 > Two sets of variables describe "the database". They are wired together: the Infrastructure page
-> writes the canonical pair on save, and the `WAHA_DB_*` fields feed a runtime fallback.
+> writes the canonical pair on save, and the `BUNWA_DB_*` fields feed a runtime fallback.
 
 | Variable | Role | Notes |
 |---|---|---|
-| `WAHA_DATABASE_DRIVER` | **the runtime switch** — NOWEB store selection | `sqlite` (default) or `postgres`/`postgresql`; read by `NowebStorageFactoryCore` |
-| `WAHA_DATABASE_URL` / `WHATSAPP_SESSIONS_POSTGRESQL_URL` | Postgres connection for the above | either name works; an explicit URL wins |
-| `WAHA_DB_TYPE` + `WAHA_DB_HOST/PORT/USERNAME/PASSWORD/NAME/SSL` | the Infrastructure page's fields | saving writes the canonical keys too; if only these are set (older saves), they are honoured and the URL is built from the fields |
+| `BUNWA_DATABASE_DRIVER` | **the runtime switch** — NOWEB store selection | `sqlite` (default) or `postgres`/`postgresql`; read by `NowebStorageFactoryCore` |
+| `BUNWA_DATABASE_URL` / `WHATSAPP_SESSIONS_POSTGRESQL_URL` | Postgres connection for the above | either name works; an explicit URL wins |
+| `BUNWA_DB_TYPE` + `BUNWA_DB_HOST/PORT/USERNAME/PASSWORD/NAME/SSL` | the Infrastructure page's fields | saving writes the canonical keys too; if only these are set (older saves), they are honoured and the URL is built from the fields |
 
 **Unknown driver values are startup errors (loud, no fallback).** `getDatabaseDriver()` accepts only
 `sqlite`, `postgres` and `postgresql` (trimmed, case-insensitive) plus an unset default of `sqlite`.
 Any other value — a typo like `pg`, or `mongo`, which is not implemented — throws naming the value
 received and the accepted values. The factories have no SQLite fallback path. Same for an
-unrecognised `WAHA_DB_TYPE`. Don't set `mongo`: it fails the boot with "MongoDB is not implemented".
+unrecognised `BUNWA_DB_TYPE`. Don't set `mongo`: it fails the boot with "MongoDB is not implemented".
 
 **Boot is self-diagnosing and fail-fast.** Right after config load, `src/main.ts` logs one line:
 `Storage: driver=... sessions-auth=... sessions-chat=... templates=... audit=... sending-policy=...`
@@ -89,7 +89,7 @@ error when the URL, database or driver is bad — instead of failing on the firs
 template read.
 
 The Infrastructure page is therefore a real switch: saving PostgreSQL writes
-`WAHA_DATABASE_DRIVER=postgres` + derives `WAHA_DATABASE_URL` from the form (credentials
+`BUNWA_DATABASE_DRIVER=postgres` + derives `BUNWA_DATABASE_URL` from the form (credentials
 percent-encoded, `?sslmode=require` when SSL is on). Sessions **started after saving** use the new
 backend immediately; restart the server to apply it everywhere. Nothing is migrated between
 backends. Verified end-to-end on 2026-09-29 ([[Postgres on PGlite]]).
@@ -112,15 +112,15 @@ of deleted sessions never went away.
   Credentials in the session directory are left alone.
 - Templates stay in one shared `templates` table in `public`.
 
-`WHATSAPP_SESSIONS_MONGO_URL` and `WAHA_SQLITE_PATH` have getters in `WhatsappConfigService` but no
-runtime consumer; setting `WAHA_DATABASE_DRIVER=mongo` now stops startup instead of silently
+`WHATSAPP_SESSIONS_MONGO_URL` and `BUNWA_SQLITE_PATH` have getters in `WhatsappConfigService` but no
+runtime consumer; setting `BUNWA_DATABASE_DRIVER=mongo` now stops startup instead of silently
 running SQLite.
 
 ## Backup / migration
 
-- **Session data** → back up `.sessions/` (or whatever `WAHA_LOCAL_STORE_BASE_DIR` points at) while
+- **Session data** → back up `.sessions/` (or whatever `BUNWA_LOCAL_STORE_BASE_DIR` points at) while
   the process is stopped; it holds the WhatsApp credentials, i.e. the account pairing.
-- **With `WAHA_DATABASE_DRIVER=postgres`** → the session store (chats, messages, contacts, labels, …)
+- **With `BUNWA_DATABASE_DRIVER=postgres`** → the session store (chats, messages, contacts, labels, …)
   lives in the Postgres database instead; include it in backups. The template repository follows the
   same driver.
 - **Operational history** → `data/audit.db` and `data/templates.db`.

@@ -262,7 +262,7 @@
     {
       "id": "g-store",
       "type": "text",
-      "text": "**Session store**\nper-session `store.sqlite3` (bun:sqlite)\nor Postgres (`WAHA_DATABASE_DRIVER`)",
+      "text": "**Session store**\nper-session `store.sqlite3` (bun:sqlite)\nor Postgres (`BUNWA_DATABASE_DRIVER`)",
       "x": 1510,
       "y": -110,
       "width": 460,

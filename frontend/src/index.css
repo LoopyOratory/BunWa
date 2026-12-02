@@ -88,12 +88,12 @@ body { -webkit-font-smoothing: antialiased; }
     --surface-overlay: #ffffff;
     --surface-overlay-border: #d1fae5;
     --popover-foreground: #052e16;
-    --primary: #16a34a;
+    --primary: #15803d;
     --primary-foreground: #ffffff;
     --primary-soft: color-mix(in oklab, var(--primary) 14%, var(--background));
-    --primary-strong: #15803d;
-    /* Deepest button stop. White text on it = 7.13:1 (AA/AAA-large). */
-    --primary-deep: #166534;
+    --primary-strong: #166534;
+    /* Deepest button stop. White text on it = 8.7:1 (AA/AAA). */
+    --primary-deep: #14532d;
     --secondary: #dcfce7;
     --secondary-foreground: #14532d;
     --muted: #f0fdf4;
@@ -119,14 +119,14 @@ body { -webkit-font-smoothing: antialiased; }
     --radius: 1.25rem;
     --sidebar: #ffffff;
     --sidebar-foreground: #052e16;
-    --sidebar-primary: #16a34a;
+    --sidebar-primary: #15803d;
     --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: #dcfce7;
     --sidebar-accent-foreground: #14532d;
     --sidebar-border: #d1fae5;
     --sidebar-ring: #16a34a;
     --sidebar-active-bg: color-mix(in oklab, var(--primary) 18%, transparent);
-    --sidebar-active-fg: #15803d;
+    --sidebar-active-fg: #166534;
     --sidebar-active-border: color-mix(in oklab, var(--primary) 28%, transparent);
 
     /* Aurora ribbon colors — richer than v1 so the sky is visible. */
@@ -1267,9 +1267,12 @@ tbody tr:hover {
   left: -9999px;
   top: 0;
   z-index: 100;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   padding: 0.5rem 0.875rem;
   border-radius: var(--radius-md);
-  background: var(--primary);
+  background: var(--primary-deep);
   color: var(--primary-foreground);
   font-size: 0.875rem;
   font-weight: 600;
@@ -1278,6 +1281,9 @@ tbody tr:hover {
   position: fixed;
   left: 1rem;
   top: 1rem;
+}
+.dark .skip-link {
+  color: #ffffff;
 }
 
 /* Login split-screen */

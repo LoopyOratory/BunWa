@@ -30,7 +30,7 @@ status: shipped
 ```bash
 git clone git@github.com:LoopyOratory/BunWa.git && cd BunWa
 bun install
-cp .env.example .env          # then set WAHA_API_KEY at minimum
+cp .env.example .env          # then set BUNWA_API_KEY at minimum
 bun run setup                 # or: bash scripts/build-frontend.sh
 bash scripts/start.sh         # production, or `bun run dev` for HMR
 ```
@@ -69,7 +69,7 @@ curl localhost:3000/api/default/auth/qr -H 'x-api-key: …'      # base64 PNG
 curl 'localhost:3000/api/default/auth/qr?phoneNumber=15551234567' -H 'x-api-key: …'
 ```
 
-Console QR printing is on by default (`WAHA_PRINT_QR`).
+Console QR printing is on by default (`BUNWA_PRINT_QR`).
 
 ### Send a message
 
@@ -95,9 +95,9 @@ MCP host config for HTTP and stdio ([[MCP Server]]).
 | Symptom | Cause / fix |
 |---|---|
 | **QR never appears; session stuck in `STARTING`** | Baileys version. rc13 had exactly this bug; this repo is on **rc14** (commit `7c19e04`). Check `bun.lock` if you downgraded |
-| `SQLITE_CANTOPEN` on first boot | historical; fixed by `AuditService` auto-creating `WAHA_STORAGE_DIR` + `mkdir -p data` in `start.sh`. If it returns, check write permissions on `WAHA_STORAGE_DIR` |
+| `SQLITE_CANTOPEN` on first boot | historical; fixed by `AuditService` auto-creating `BUNWA_STORAGE_DIR` + `mkdir -p data` in `start.sh`. If it returns, check write permissions on `BUNWA_STORAGE_DIR` |
 | `Cannot inject the dependency "dbOrPath" … TypeInfo not known` | tsyringe resolving `AuditService` without an explicit instance registration — a test-harness issue ([[Dependency Injection]]). In production, ensure `configureContainer()` ran before anything resolves it |
-| 401 everywhere | `WAHA_API_KEY` set and the client isn't sending `X-Api-Key` (or Basic dashboard creds) — or `WAHA_ALLOW_NO_AUTH=false` with no key configured. See the boot warning |
+| 401 everywhere | `BUNWA_API_KEY` set and the client isn't sending `X-Api-Key` (or Basic dashboard creds) — or `BUNWA_ALLOW_NO_AUTH=false` with no key configured. See the boot warning |
 | `sendVoice` fails | ffmpeg missing (only needed for `convert=true`) |
 | WEBJS session won't start | Chrome binary not found: set `CHROME_PATH`; the manager checks before starting |
 | Dashboard loads but every call fails | Vite proxy port mismatch (above) |
@@ -108,7 +108,7 @@ MCP host config for HTTP and stdio ([[MCP Server]]).
 ## Operating notes
 
 - **Sessions are stateful and single-process.** Two BunWa processes must not share a
-  `WAHA_LOCAL_STORE_BASE_DIR` — the auth files are the account pairing.
+  `BUNWA_LOCAL_STORE_BASE_DIR` — the auth files are the account pairing.
 - **Restart** = `POST /api/infra/restart` / `POST /api/server/stop` → `process.exit(0)`. Both assume a
   supervisor (Docker restart policy, systemd, Coolify) brings the process back ([[Health and Observability]]).
 - **Graceful shutdown** drains first: readiness flips to 503, then sessions stop.

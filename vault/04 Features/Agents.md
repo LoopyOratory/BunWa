@@ -14,7 +14,7 @@ The agent store runs on Postgres or SQLite through the same SQL layer:
 
 | Driver | Configuration |
 | --- | --- |
-| Postgres | `BUNWA_DATABASE_URL` (or `WAHA_DATABASE_URL`) |
+| Postgres | `BUNWA_DATABASE_URL` |
 | SQLite | `BUNWA_AGENT_DB_PATH` (default `data/bunwa-agent.sqlite`) |
 
 Tables:

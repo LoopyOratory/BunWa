@@ -1,0 +1,102 @@
+# BunWa test log — 2026-12-02
+
+Environment: local BunWa server `http://127.0.0.1:3001`, QA SQLite store, full Google Chrome under Xvfb, Fish Audio agents, Gemini Live.
+
+## Sessions
+
+| Session | Account | Engine | Status | Calls |
+|---|---|---|---|---|
+| `personal` | 233509981202 (GH_Alerts) | WEBJS | WORKING | yes |
+| `callpeer` | 233205167388 (Mr. T) | WEBJS | WORKING | yes |
+| `calltest` | 233209933350 (EkoSystems) | WEBJS | WORKING | no — WhatsApp Business |
+| `bunweb` | 233209933350 | BUNWEB | STOPPED | n/a |
+
+## Passed
+
+- Full test suite: **898 passed / 4 skipped / 0 failed**, 902 tests across 111 files, 3,772 expectations, 21.59s.
+- WEBJS outbound to self: text, image, voice note, PDF document — all reached `ack: READ`.
+- WEBJS inbound on the chat-bound `calltest` session:
+  - text message → human-paced reply in ~25s
+  - voice note → STT → relevant reply in ~22s
+  - image → vision → relevant reply in ~23s
+- Sessions:
+  - `/api/sessions/personal/restart` → `WORKING` in ~7.5s, same account, no QR.
+  - Full server restart → credentials survived; `personal` did not auto-start because `autoStart` was false; manual start returned `WORKING` in ~5s, no QR.
+  - `personal` now has `autoStart: true` persisted through `PUT /api/sessions/personal`. A later server restart auto-started it: `STARTING` → `WORKING` in ~5s with no QR; `calltest` also auto-started, `callpeer` stayed stopped (autoStart false).
+- RAG / knowledge base:
+  - Built-in `bge-small-en-v1.5` embedding model loaded; 384-dimension vectors; sqlite-vec search working.
+  - Text source add → embed → `ready` → search → delete passed. A test fact (KIWI-42) was ranked first with score 0.69.
+  - PDF upload through `/knowledge/upload` extracted text, stored metadata, embedded it, and returned it in search; delete passed.
+  - Long document produced 3 ordered chunks; `/knowledge/:sourceId/chunks` returned them; search hit the correct chunk.
+  - `effective-prompt?query=...` injected the matching knowledge passage; this was verified directly.
+  - End-to-end chat RAG: added the unique fact “VIP pickup code MANGO-77 / Osu branch” to the Vivita agent, sent “What is the VIP pickup code?” from `personal` to the bound `calltest` session, and got back “The VIP pickup code is MANGO-77…”. Source was deleted afterward.
+  - Agent isolation: Vivita returned no hits for a QA-only fact.
+  - Skills prompt injection and user-profile prompt injection both verified through `effective-prompt`.
+  - Empty/whitespace knowledge content now returns HTTP 400 after the route fix; missing content also 400.
+- Vivita live wiring test:
+  - Added knowledge **“Vivita returns and delivery”** (`ready`, 1 chunk) with 7-day returns, unused/original packaging, Kumasi 2–5 business days, MoMo 0209933360.
+  - Added enabled skill **“Order pickup”**: ask for order ID, confirm branch, teammate checks availability, never promise a pickup time.
+  - `effective-prompt` contained both the knowledge passage and the skill.
+  - Sent two messages from `personal` to the chat-bound `calltest` session:
+    - return/delivery question → reply gave the exact 7-day and 2–5 business day facts.
+    - pickup request → reply asked for the order ID and branch, and said a teammate would check availability.
+  - Knowledge source and skill remain attached to Vivita.
+- UI/UX quality pass:
+  - Audited 15 routes at 1440×900 and key routes at 390×844 with CDP; **0 console errors, 0 failed requests, 0 horizontal overflow**.
+  - All pages have one `h1`, ordered headings, no unlabeled icon buttons or inputs, and no images missing `alt`.
+  - Fixed light/dark contrast tokens (primary text now ≥4.5:1), skip-link contrast, chat secondary/accent contrast, login placeholder/autofocus, and long agent-name disclosure.
+  - Route-level lazy loading reduced the initial JS bundle from ~1.65 MB to ~531 KB; all routes still load with zero console/network errors.
+  - Mobile touch-target audit after emulation: 0 targets under 44×44 on the tested mobile pages.
+- Calls, between two controlled WEBJS sessions:
+  - `personal` → `callpeer`: rang, `callpeer` accepted, both connected, ended cleanly.
+  - `callpeer` → `personal`: rang, personal auto-accepted in under 1s, both connected, ended cleanly.
+  - Both sessions: `webjs`, `shims`, `audioTap` true; all VoIP modules loaded.
+  - Business guard: `calltest` reports `isBusiness:true`, `calls:false`; `/api/calltest/calls/start` returns HTTP 409 with reason `whatsapp_business`.
+- Groups: list, group info, and participants read correctly.
+- User confirmed **blue read ticks work**.
+- Agent-to-agent call: Gemini Live (personal) ↔ Fish Audio S2.1 Pro (callpeer), one controlled call, separated virtual sinks, manually ended; both sessions remained WORKING and no calls were left active. Transcript showed a coherent tomato-plant conversation.
+
+## Failed / known issues
+
+- **WEBJS inbound documents are unreliable.** An invalid PDF correctly returned “couldn’t view the attachment.” A valid PDF resolved as `application/pdf`, but the reply described the previous red image instead of the document. Needs investigation in WEBJS media/thumbnail event handling.
+- **Knowledge search has no relevance threshold.** A nonsense/irrelevant query still returns the nearest chunk (for example, a MANGO-77 query returned the return-policy chunk at score 0.57). The prompt tells the model to use passages only when relevant, but irrelevant context can still pollute the prompt.
+- **Frontend ESLint still fails:** 156 problems (109 `no-explicit-any`, 27 `react-hooks/set-state-in-effect`, plus unused vars/hook-rule findings). Build and typecheck pass; lint is not a clean gate yet.
+- `callpeer` has no inbound auto-answer watcher; only `personal` runs one.
+- Attachment resolution logs “timed out” even after a successful resolution; likely a timer that is not cleared. Cosmetic, but noisy.
+- Fish bridge has no restart supervisor. The Gemini live agent exits on live-socket close, but the supervisor used during testing is not a committed service.
+
+## Security review (2026-12-02)
+
+Code-level controls observed:
+- API auth is enabled (`BUNWA_ALLOW_NO_AUTH` empty); no-key and wrong-key requests both return 401. Master key, dashboard Basic auth, and scoped per-session REST keys are supported with timing-safe comparison.
+- SSRF guard blocks private/loopback/link-local targets, revalidates redirects, and pins DNS; webhooks use HMAC signing and idempotency keys.
+- Upload references and names use safe segments, rejecting traversal; upload bodies have explicit size limits.
+- Dashboard login is rate-limited to 10 attempts/minute.
+
+Gaps found:
+- **Secrets were world-readable**: `.env`, `qa.env`, WhatsApp `creds.json`, session index, and SQLite DB were mode 644. Fixed to 600; `.sessions` dirs to 700. API still 200 after change.
+- **Dashboard password is only 4 characters** and the username is a default-looking short name. Rate limiting helps but this is not acceptable if the dashboard is reachable.
+- **`BUNWA_KEY_ENCRYPTION_SECRET` is identical to `BUNWA_API_KEY`** in the current env. One leak decrypts sealed database secrets and gives API admin access. Rotate/separate both.
+- No TLS/reverse proxy in the current setup; Basic auth/API keys travel over plain HTTP on the local network. Do not expose port 3001 directly.
+- Unofficial WhatsApp Web engines store plaintext session auth and carry account-ban/account-takeover risk; production should use the Cloud API or isolate the host tightly.
+- RAG/skills are injected into prompts without source trust boundaries; malicious knowledge uploads can prompt-inject the agent. Uploads require server-level auth, but admin accounts must be trusted.
+- No dependency audit, external penetration test, MFA, or key-rotation flow was run.
+
+## Pending user tests
+
+- Real inbound call to `personal` from a phone using the Fish voice, including natural interruption/barge-in.
+- Calls longer than ~10 minutes, including live-socket expiry/reconnect.
+- WEBJS PDF/document from a real phone to reproduce the document bug.
+- Gemini API billing top-up and paid-model confirmation in the user’s Google account.
+- Production deployment, Cloud API path, video/group calls, hold/transfer/DTMF.
+
+## Code state at logging time
+
+Uncommitted:
+- `scripts/call-live.ts` — exit on Gemini live-socket close so it can be restarted with a fresh session.
+- `scripts/fish-bridge.ts` — optional `FISH_FREE_TTS=1` re-voice path using `s2.1-pro-free` (tested, too slow for live calls).
+- `src/core/engines/webjs/session.webjs.core.ts`
+- `src/structures/sessions.dto.ts`
+- `src/api/agents.routes.ts` — empty knowledge content now returns 400.
+- `scripts/_accept-watch.ts` (temporary QA helper)
+- `scripts/_qr_page.ts` (temporary pairing helper)

@@ -30,7 +30,7 @@ describe('buildPostgresUrl', () => {
 });
 
 /**
- * The Infrastructure page used to save only WAHA_DB_* keys, which the runtime
+ * The Infrastructure page used to save only BUNWA_DB_* keys, which the runtime
  * never read: choosing PostgreSQL in the dashboard silently kept SQLite.
  * These lock in the resolution chain: explicit canonical keys win, then the
  * dashboard fields, then sqlite.
@@ -70,12 +70,12 @@ describe('WhatsappConfigService database resolution', () => {
     expect(svc.getSessionPostgresUrl()).toBeUndefined();
   });
 
-  it('honours WAHA_DATABASE_DRIVER explicitly (case-insensitive)', () => {
+  it('honours BUNWA_DATABASE_DRIVER explicitly (case-insensitive)', () => {
     process.env.BUNWA_DATABASE_DRIVER = 'POSTGRES';
     expect(svc.getDatabaseDriver()).toBe('postgres');
   });
 
-  it('falls back to the Infrastructure page selection (WAHA_DB_TYPE)', () => {
+  it('falls back to the Infrastructure page selection (BUNWA_DB_TYPE)', () => {
     process.env.BUNWA_DB_TYPE = 'postgres';
     expect(svc.getDatabaseDriver()).toBe('postgres');
   });

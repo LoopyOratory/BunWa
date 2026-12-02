@@ -4,7 +4,7 @@ import type { ICredentialType, INodeProperties, ICredentialTestRequest } from 'n
  * BunWa API credential.
  *
  * `baseUrl` is the address of the BunWa server (the same process that serves
- * its dashboard, default port 3000). `apiKey` is the value of WAHA_API_KEY.
+ * its dashboard, default port 3000). `apiKey` is the value of BUNWA_API_KEY.
  */
 export class BunWaApi implements ICredentialType {
 	name = 'bunWaApi';
@@ -29,7 +29,7 @@ export class BunWaApi implements ICredentialType {
 			type: 'string',
 			typeOptions: { password: true },
 			default: '',
-			description: 'The master WAHA_API_KEY of the BunWa server (sent as the x-api-key header). Do not use a scoped sk_ses_ key: server-level operations reject those with 403 Forbidden.',
+			description: 'The master BUNWA_API_KEY of the BunWa server (sent as the x-api-key header). Do not use a scoped sk_ses_ key: server-level operations reject those with 403 Forbidden.',
 			required: true,
 		},
 	];

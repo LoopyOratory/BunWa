@@ -14,7 +14,7 @@ import type { Template } from '../core/templates/template.types';
 
 /**
  * Templates used to live in their own bun:sqlite file regardless of
- * WAHA_DATABASE_DRIVER, so on a Postgres deployment they were lost with the
+ * BUNWA_DATABASE_DRIVER, so on a Postgres deployment they were lost with the
  * container while sessions/messages/media survived. These tests cover the
  * repository split: SQLite round-trips, driver selection, and the unchanged
  * TemplateService public behaviour.
@@ -135,7 +135,7 @@ describe('Sqlite3TemplateRepository', () => {
 });
 
 describe('TemplateRepositoryFactory', () => {
-  it('returns SQLite when WAHA_DATABASE_DRIVER is unset', () => {
+  it('returns SQLite when BUNWA_DATABASE_DRIVER is unset', () => {
     delete process.env.BUNWA_DATABASE_DRIVER;
     expect(new TemplateRepositoryFactory().create()).toBeInstanceOf(Sqlite3TemplateRepository);
   });

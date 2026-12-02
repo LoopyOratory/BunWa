@@ -20,7 +20,7 @@ are held in-process by an engine per session.
 | Runtime | Bun ≥ 1.4.2 (`engines.bun` + `.bun-version`); `bunfig.toml` sets `linker = "isolated"`, `globalStore = true` |
 | HTTP framework | Hono 4.x, mounted onto `Bun.serve` |
 | Default port | `PORT` → `WHATSAPP_API_PORT` → **3000** in scripts/docs (dev script advertises 3001) |
-| Tier detection | `getWAHAVersion()` in `src/version.ts`: `WAHA_VERSION=CORE` forces CORE, otherwise the presence of `src/plus/` ⇒ **PLUS** (and the final fallback is also PLUS) |
+| Tier detection | `getWAHAVersion()` in `src/version.ts`: `BUNWA_VERSION=CORE` forces CORE, otherwise the presence of `src/plus/` ⇒ **PLUS** (and the final fallback is also PLUS) |
 | Build output | `bun build src/main.ts --outdir dist --target bun`; the frontend builds separately into `frontend-dist/`. Production runs `src/main.ts` directly, not the bundle |
 | Bun-native APIs in use | `Bun.serve` (with `maxRequestBodySize`, WS `perMessageDeflate`), `Bun.file`/`Bun.write`, `Bun.CryptoHasher`, `Bun.gzipSync`/`gunzipSync`, `Bun.S3Client`, `Bun.randomUUIDv7`, `Bun.sleep`, `bun:sqlite` — see [[Bun Runtime Adoption]] |
 
@@ -30,9 +30,9 @@ are held in-process by an engine per session.
 
 1. **DI container** — `configureContainer()` registers service instances with tsyringe ([[Dependency Injection]]).
 2. **Config + singletons** — `WhatsappConfigService`, `DashboardConfigServiceCore`, `SwaggerConfigServiceCore`, `SessionManager`; the manager is handed to the WebSocket handler via `setSessionManager()`.
-3. **Auth sanity warning** — if `WAHA_ALLOW_NO_AUTH=false` and no `WAHA_API_KEY`, log a loud warning (everything will 401).
+3. **Auth sanity warning** — if `BUNWA_ALLOW_NO_AUTH` is not `true` and no `BUNWA_API_KEY` is set, log a loud warning (everything will 401).
 4. **Session restore** — `restoreSessions()` reads `.sessions-index.json`, marks sessions stopped; then `startPredefinedSessions()` starts what `WHATSAPP_START_SESSION` / `WHATSAPP_RESTART_ALL_SESSIONS` / per-session `autoStart` asks for ([[Data and Storage]]).
-5. **Middleware** — `logger()` on `*`, CORS from `WAHA_CORS_ORIGIN`, per-IP rate limit on `/api/*`, 10 MB body cap on `/api/*`, `app.onError(globalErrorHandler)` ([[Request Lifecycle]]).
+5. **Middleware** — `logger()` on `*`, CORS from `BUNWA_CORS_ORIGIN`, per-IP rate limit on `/api/*`, 10 MB body cap on `/api/*`, `app.onError(globalErrorHandler)` ([[Request Lifecycle]]).
 6. **Docs** — `/api-docs` (raw OpenAPI JSON) and `/api-docs/` (Scalar UI), optionally Basic-auth protected ([[API Docs]]).
 7. **Login endpoint** — `GET /api/dashboard/login`, rate-limited to 10/min, timing-safe compare against dashboard credentials.
 8. **Dashboard static** — `frontend-dist/` served at `/` with an SPA fallback; an optional "official" dashboard can be mounted at `/dashboard` behind Basic auth.

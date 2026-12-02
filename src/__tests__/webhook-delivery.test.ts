@@ -214,7 +214,7 @@ describe('WebhookDelivery', () => {
       secret: 'my-secret',
     });
 
-    const signature = sentHeaders['x-waha-signature'] || sentHeaders['X-WAHA-Signature'] || '';
+    const signature = sentHeaders['x-bunwa-signature'] || sentHeaders['X-BUNWA-Signature'] || '';
     // HMAC-SHA256 hex output is 64 chars
     expect(signature).toMatch(/^[0-9a-f]{64}$/);
   });
@@ -370,7 +370,7 @@ describe('WebhookDelivery: retry settings and GET webhooks', () => {
     });
     expect(result.ok).toBe(true);
     expect(seen!.url).toContain('?payload=');
-    expect(seen!.headers['X-WAHA-Signature']).toBeTruthy();
+    expect(seen!.headers['X-BUNWA-Signature']).toBeTruthy();
     expect(seen!.headers['X-Tenant']).toBe('vivita');
     expect(seen!.headers['Content-Type']).toBeUndefined();
   });

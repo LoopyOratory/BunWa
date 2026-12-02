@@ -100,7 +100,7 @@ function AgentCard({ agent, onOpen }: { agent: Agent; onOpen: (agent: Agent) => 
               <Bot className="size-5" strokeWidth={1.8} />
             </div>
             <div className="min-w-0">
-              <CardTitle className="truncate text-base">{agent.name}</CardTitle>
+              <CardTitle className="truncate text-base" title={agent.name}>{agent.name}</CardTitle>
               <CardDescription className="truncate">
                 {agent.model || "No model set"}
                 {agent.fallbackModel ? ` · fallback ${agent.fallbackModel}` : ""}

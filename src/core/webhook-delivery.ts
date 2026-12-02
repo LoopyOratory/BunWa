@@ -120,23 +120,23 @@ export class WebhookDelivery {
         // Build headers
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
-          'X-WAHA-Event': payload.event,
-          'X-WAHA-Session': payload.session,
-          'X-WAHA-Timestamp': String(payload.timestamp),
-          'X-WAHA-Delivery-Id': deliveryId,
-          'X-WAHA-Idempotency-Key': idempotencyKey,
-          'X-WAHA-Retry-Count': String(attempt),
+          'X-BUNWA-Event': payload.event,
+          'X-BUNWA-Session': payload.session,
+          'X-BUNWA-Timestamp': String(payload.timestamp),
+          'X-BUNWA-Delivery-Id': deliveryId,
+          'X-BUNWA-Idempotency-Key': idempotencyKey,
+          'X-BUNWA-Retry-Count': String(attempt),
         };
 
         // HMAC signing
         if (webhookConfig?.secret) {
-          headers['X-WAHA-Signature'] = generateWebhookSignature(bodyStr, webhookConfig.secret);
+          headers['X-BUNWA-Signature'] = generateWebhookSignature(bodyStr, webhookConfig.secret);
         }
 
         // Custom headers (system headers take precedence)
         if (webhookConfig?.customHeaders) {
           for (const [key, value] of Object.entries(webhookConfig.customHeaders)) {
-            if (!key.startsWith('X-WAHA-') && key !== 'Content-Type') {
+            if (!key.startsWith('X-BUNWA-') && key !== 'Content-Type') {
               headers[key] = value;
             }
           }

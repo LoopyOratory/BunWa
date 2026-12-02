@@ -1,7 +1,7 @@
 /**
  * HMAC-SHA256 webhook signing.
  * Computes a signature from the payload and secret, returns it as a hex string.
- * Used for X-WAHA-Signature header.
+ * Used for X-BUNWA-Signature header.
  */
 
 import { CryptoHasher } from 'bun';
@@ -21,7 +21,7 @@ export function generateWebhookSignature(payload: string, secret: string): strin
 /**
  * Verify a webhook signature against a payload.
  * @param payload - The raw JSON string
- * @param signature - The signature to verify (from X-WAHA-Signature header)
+ * @param signature - The signature to verify (from X-BUNWA-Signature header)
  * @param secret - The HMAC secret key
  * @returns true if signature is valid
  */

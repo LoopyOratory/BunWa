@@ -166,7 +166,7 @@ ones that matter first:
 | `SEND_POLICY_ENABLED` | `true` | Master switch for the anti-ban policy. |
 | `MCP_ENABLED` | `true` | `false` unmounts `POST /mcp`. |
 
-Legacy `WAHA_*` variable names still work; the `BUNWA_*` spelling is preferred.
+All runtime variables use the `BUNWA_*` prefix; the old prefix is not read.
 
 ## Docker
 

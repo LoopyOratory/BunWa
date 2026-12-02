@@ -1,5 +1,6 @@
-// Must be the first import: every module below reads BUNWA_* (with the
-// legacy WAHA_* fallback) from process.env at load time.
+// Must be the first import: every module below reads BUNWA_* environment
+// variables at load time. The loader is kept as a single seam for tooling and
+// tests that need to prepare the environment before the app graph is imported.
 import './common/env-alias';
 
 import { Hono } from 'hono';
@@ -11,6 +12,8 @@ import { WhatsappConfigService } from './config.service';
 import { VERSION } from './version';
 import { isNoAuthAllowed } from './common/auth-policy';
 import { globalErrorHandler } from './middleware/error-handler';
+import { securityHeaders } from './middleware/security-headers';
+import { idempotency } from './middleware/idempotency';
 import { usingEncryptionKeyFallback } from './core/security/secret-box';
 import { chatRuntime } from './core/agent/chat-runtime';
 import { agentService } from './core/agent/agent.service';
@@ -178,6 +181,15 @@ async function bootstrap() {
     log.warn('No BUNWA_API_KEY is set — API requests will be rejected. Set BUNWA_API_KEY, or BUNWA_ALLOW_NO_AUTH=true for development.');
   }
 
+  const dashboardPassword = dashboardConfig.credentials?.[1];
+  if (dashboardPassword && dashboardPassword.length < 12) {
+    log.warn('BUNWA_DASHBOARD_PASSWORD is shorter than 12 characters. Use a long random password: the dashboard exposes WhatsApp sessions and agent tools.');
+  }
+  const encryptionSecret = process.env.BUNWA_KEY_ENCRYPTION_SECRET;
+  if (encryptionSecret && apiKey && encryptionSecret === apiKey) {
+    log.warn('BUNWA_KEY_ENCRYPTION_SECRET is identical to BUNWA_API_KEY. Use a separate random secret and keep a backup: rotating it makes every sealed key unreadable.');
+  }
+
   // Restore sessions from disk and start predefined ones
   await sessionManager.restoreSessions();
 
@@ -206,6 +218,7 @@ async function bootstrap() {
   const app = new Hono();
 
   app.use('*', logger());
+  app.use('*', securityHeaders());
 
   // CORS: configurable origin via BUNWA_CORS_ORIGIN env var
   // When no origin is set, use '*' without credentials (safe default)
@@ -217,13 +230,14 @@ async function bootstrap() {
       ? corsOrigin.split(',').map(s => s.trim())
       : '*',
     allowMethods: ['GET', 'HEAD', 'PUT', 'POST', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'x-api-key', 'Authorization', 'X-Requested-With'],
-    exposeHeaders: ['X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset', 'Retry-After'],
+    allowHeaders: ['Content-Type', 'x-api-key', 'Authorization', 'X-Requested-With', 'Idempotency-Key'],
+    exposeHeaders: ['X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset', 'Retry-After', 'Idempotent-Replay'],
     maxAge: 86400,
     credentials: hasExplicitOrigin,
   }));
 
   app.use('/api/*', rateLimit({ windowMs: 60_000, max: 200 }));
+  app.use('/api/*', idempotency());
 
   // Body size limit — 10MB for every API route except the multipart upload,
   // which has its own cap (UPLOAD_MAX_BYTES) enforced by the upload store.
@@ -237,6 +251,12 @@ async function bootstrap() {
   });
 
   app.onError(globalErrorHandler);
+  app.notFound((c) => {
+    if (new URL(c.req.url).pathname.startsWith('/api/')) {
+      return c.json({ statusCode: 404, message: 'Not Found', error: 'Not Found' }, 404);
+    }
+    return c.text('Not Found', 404);
+  });
 
   // Serve Swagger UI
   if (swaggerConfig.enabled) {

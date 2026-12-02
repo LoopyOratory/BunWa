@@ -4,10 +4,17 @@ import { validateApiKey, isToolAllowed } from '../mcp/mcp.server';
 import type { ToolDescriptor } from '../mcp/tool-descriptor';
 
 describe('validateApiKey (timing-safe comparison)', () => {
-  it('returns true when no key is configured (dev mode)', () => {
-    expect(validateApiKey('anything', undefined)).toBe(true);
-    expect(validateApiKey('', undefined)).toBe(true);
-    expect(validateApiKey(undefined, undefined)).toBe(true);
+  it('returns true when no key is configured and keyless access is explicitly enabled (dev mode)', () => {
+    const saved = process.env.BUNWA_ALLOW_NO_AUTH;
+    process.env.BUNWA_ALLOW_NO_AUTH = 'true';
+    try {
+      expect(validateApiKey('anything', undefined)).toBe(true);
+      expect(validateApiKey('', undefined)).toBe(true);
+      expect(validateApiKey(undefined, undefined)).toBe(true);
+    } finally {
+      if (saved === undefined) delete process.env.BUNWA_ALLOW_NO_AUTH;
+      else process.env.BUNWA_ALLOW_NO_AUTH = saved;
+    }
   });
 
   it('returns false when key is configured but not provided', () => {
@@ -99,7 +106,7 @@ describe('isToolAllowed (permission checks)', () => {
 });
 
 describe('validateApiKey (fail-closed mode)', () => {
-  it('rejects keyless access when WAHA_ALLOW_NO_AUTH=false', () => {
+  it('rejects keyless access when BUNWA_ALLOW_NO_AUTH=false', () => {
     const previous = process.env.BUNWA_ALLOW_NO_AUTH;
     process.env.BUNWA_ALLOW_NO_AUTH = 'false';
     try {

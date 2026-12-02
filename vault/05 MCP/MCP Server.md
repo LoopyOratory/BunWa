@@ -41,7 +41,7 @@ Two kinds of key:
 
 | Key | Scope |
 |---|---|
-| `WAHA_API_KEY` (global) | timing-safe compare; full access (subject to the session's MCP policy). With no global key the endpoint is open unless `WAHA_ALLOW_NO_AUTH=false` — the same fail-closed switch the REST API honors; boot logs a loud warning while it is keyless. `MCP_ENABLED=false` unmounts it entirely (404) |
+| `BUNWA_API_KEY` (global) | timing-safe compare; full access (subject to the session's MCP policy). With no global key the endpoint is open only when `BUNWA_ALLOW_NO_AUTH=true` — the same fail-closed switch the REST API honors; boot logs a loud warning while it is keyless. `MCP_ENABLED=false` unmounts it entirely (404) |
 | Per-session key `sk_mcp_<32 hex>` | minted by `POST /api/sessions/:session/mcp/generate-key`; only the **SHA-256 hash** is stored (`SessionConfig.mcp.apiKeyHash`), plaintext is shown once. Binds every call to that session |
 
 **Scoping rules** for per-session keys:
@@ -71,7 +71,7 @@ Two kinds of key:
 | **Sending policy** | Send tools go through the engine's `policyGate`, so a 429 with `Retry-After` applies to an agent exactly as it does to REST. Observed live. |
 | **SSRF** | Media sent by URL and audio converted from a URL both fetch through `resolveAndPinFetch`, the same guard webhooks use. |
 | **Rate limit** | Per key, `MCP_RATE_LIMIT_MAX` (default 60) per window. |
-| **Fail closed** | With no `WAHA_API_KEY`, the endpoint is open unless `WAHA_ALLOW_NO_AUTH=false`, which closes it; boot warns loudly while keyless. |
+| **Fail closed** | With no `BUNWA_API_KEY`, the endpoint is open only when `BUNWA_ALLOW_NO_AUTH=true`; otherwise it closes, and boot warns loudly while keyless. |
 
 Not exposed on purpose, because they widen an agent's blast radius: session REST API key management, webhook management, session config writes, audit reads and the Chatwoot app. If an agent needs one of those, the REST API with the global key is the intended path.
 
@@ -130,7 +130,7 @@ Dashboard equivalent: **Session settings → MCP Tools** ([[Dashboard]]).
 // Claude Desktop / any MCP host — HTTP
 { "mcpServers": { "bunwa": {
     "url": "http://localhost:3000/mcp",
-    "headers": { "x-api-key": "<WAHA_API_KEY>" } } } }
+    "headers": { "x-api-key": "<BUNWA_API_KEY>" } } } }
 
 // stdio (per-session key)
 { "mcpServers": { "bunwa": {

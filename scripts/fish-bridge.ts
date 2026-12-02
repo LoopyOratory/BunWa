@@ -44,6 +44,9 @@ const env = {
     || '/opt/data/pulse/usr/lib/x86_64-linux-gnu:/opt/data/pulse/usr/lib/x86_64-linux-gnu/pulseaudio:/opt/data/pulse/usr/lib/pulse-17.0+dfsg1/modules:/opt/data/pulse/lib/x86_64-linux-gnu',
   debug: Bun.env.FISH_BRIDGE_DEBUG === '1',
   latency: Bun.env.FISH_BRIDGE_LATENCY === '1',
+  /** Speak the agent's transcriptions through Fish TTS instead of the agent's own audio. */
+  freeTts: Bun.env.FISH_FREE_TTS === '1',
+  freeVoice: Bun.env.FISH_FREE_VOICE || '1d52788f35774a409b20df01399afc70',
 };
 
 /** Stateful PCM16 resampler. Defaults to the WhatsApp 16 kHz caller rate. */
@@ -166,6 +169,7 @@ class PacatSink {
 /** Set by main() when BUNWA_AGENT_ID is configured; null when recording is off. */
 export class FishBridge {
   recorder: RuntimeRecorder | null = null;
+  private freeSpeechQueue: Promise<void> = Promise.resolve();
 
   private room: Room | null = null;
   private source: AudioSource | null = null;
@@ -204,6 +208,10 @@ export class FishBridge {
     this.room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
       if (track.kind !== TrackKind.KIND_AUDIO) return;
       console.log('agent audio track', track.sid, participant.identity);
+      if (env.freeTts) {
+        console.log('free tts: muting the agent track; speaking transcriptions via s2.1-pro-free');
+        return;
+      }
       void this.pumpAgentAudio(track);
     });
     this.room.on(RoomEvent.Disconnected, (reason) => console.log('livekit disconnected', reason));
@@ -218,6 +226,7 @@ export class FishBridge {
         }
         if (text.trim() && participantInfo.identity.startsWith('agent_prod_')) {
           void this.recorder?.reply(text.trim());
+          if (env.freeTts) void this.speakFree(text.trim());
         }
       } catch (error) {
         console.log('transcription error', error instanceof Error ? error.message : error);
@@ -289,6 +298,46 @@ export class FishBridge {
       this.callerSpeechEndAt = this.callerSpeechAt;
       this.callerActive = false;
     }
+  }
+
+  /**
+   * Fish's hosted agent only offers s2.1-pro / drama-3 / s3-pro as its voice.
+   * The free TTS model is exposed on POST /v1/tts, so when FISH_FREE_TTS=1 we
+   * mute the agent's own audio and speak its transcriptions through that model.
+   */
+  private speakFree(text: string): Promise<void> {
+    const task = this.freeSpeechQueue.then(async () => {
+      if (this.stopping) return;
+      const started = Date.now();
+      const res = await fetch('https://api.fish.audio/v1/tts', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.fishKey}`,
+          'Content-Type': 'application/json',
+          model: 's2.1-pro-free',
+        },
+        body: JSON.stringify({
+          text,
+          reference_id: env.freeVoice,
+          format: 'pcm',
+          sample_rate: CALL_RATE,
+        }),
+      });
+      if (!res.ok) {
+        console.log('free tts failed', res.status, (await res.text()).slice(0, 160));
+        return;
+      }
+      const pcm = Buffer.from(await res.arrayBuffer());
+      console.log('free tts', pcm.length, 'bytes in', Date.now() - started, 'ms');
+      for (let offset = 0; offset < pcm.length; offset += 6400) {
+        if (this.stopping) break;
+        await this.sink.write(pcm.subarray(offset, offset + 6400));
+      }
+    });
+    this.freeSpeechQueue = task.catch((error) => {
+      console.log('free tts error', error instanceof Error ? error.message : error);
+    });
+    return this.freeSpeechQueue;
   }
 
   private async pumpAgentAudio(track: any): Promise<void> {

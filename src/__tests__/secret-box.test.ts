@@ -51,23 +51,17 @@ describe('secret box', () => {
 
   test('detects when the encryption key falls back to the API key', () => {
     const savedSecret = process.env.BUNWA_KEY_ENCRYPTION_SECRET;
-    const savedWaha = process.env.WAHA_API_KEY;
-    const savedBunwa = process.env.BUNWA_API_KEY;
+    const savedKey = process.env.BUNWA_API_KEY;
     try {
       delete process.env.BUNWA_KEY_ENCRYPTION_SECRET;
-      // The legacy WAHA_API_KEY spelling is still a valid fallback source;
-      // secret-box reads it explicitly, without the env-alias proxy.
-      process.env.WAHA_API_KEY = 'waha-fallback-key';
-      delete process.env.BUNWA_API_KEY;
+      process.env.BUNWA_API_KEY = 'fallback-key';
       expect(usingEncryptionKeyFallback()).toBe(true);
       process.env.BUNWA_KEY_ENCRYPTION_SECRET = 'explicit-secret';
       expect(usingEncryptionKeyFallback()).toBe(false);
     } finally {
       if (savedSecret !== undefined) process.env.BUNWA_KEY_ENCRYPTION_SECRET = savedSecret;
       else delete process.env.BUNWA_KEY_ENCRYPTION_SECRET;
-      if (savedWaha !== undefined) process.env.WAHA_API_KEY = savedWaha;
-      else delete process.env.WAHA_API_KEY;
-      if (savedBunwa !== undefined) process.env.BUNWA_API_KEY = savedBunwa;
+      if (savedKey !== undefined) process.env.BUNWA_API_KEY = savedKey;
       else delete process.env.BUNWA_API_KEY;
     }
   });

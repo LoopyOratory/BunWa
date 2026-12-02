@@ -15,6 +15,10 @@ import pino from 'pino';
 
 const log = pino({ name: 'ErrorHandler' });
 
+function errorBody(statusCode: number, message: string, extra: Record<string, unknown> = {}) {
+  return { statusCode, message, error: message, ...extra };
+}
+
 /**
  * Baileys and the raw w:mex directory queries reject with @hapi/boom errors.
  * WhatsApp answering 4xx is a client-facing result (a directory filter it
@@ -37,28 +41,28 @@ function boomClientStatusCode(err: unknown): number | null {
 
 export const globalErrorHandler: ErrorHandler = (err, c) => {
   if (err instanceof NotFoundException) {
-    return c.json({ statusCode: 404, message: err.message }, 404);
+    return c.json(errorBody(404, err.message), 404);
   }
   if (err instanceof ForbiddenException) {
-    return c.json({ statusCode: 403, message: err.message }, 403);
+    return c.json(errorBody(403, err.message), 403);
   }
   if (err instanceof UnauthorizedException) {
-    return c.json({ statusCode: 401, message: err.message }, 401);
+    return c.json(errorBody(401, err.message), 401);
   }
   if (err instanceof BadRequestException) {
-    return c.json({ statusCode: 400, message: err.message }, 400);
+    return c.json(errorBody(400, err.message), 400);
   }
   if (err instanceof UnprocessableEntityException) {
-    return c.json({ statusCode: 422, message: err.message }, 422);
+    return c.json(errorBody(422, err.message), 422);
   }
   if (err instanceof AvailableInPlusVersion) {
-    return c.json({ statusCode: 422, message: err.message }, 422);
+    return c.json(errorBody(422, err.message), 422);
   }
   if (err instanceof AvailableInPlusVersionAll) {
-    return c.json({ statusCode: 422, message: err.message }, 422);
+    return c.json(errorBody(422, err.message), 422);
   }
   if (err instanceof NotImplementedByEngineError) {
-    return c.json({ statusCode: 422, message: err.message }, 422);
+    return c.json(errorBody(422, err.message), 422);
   }
   // Sending-policy blocks are expected traffic shaping, not server faults.
   // Report them as 429 with a Retry-After header and keep them out of the
@@ -67,7 +71,7 @@ export const globalErrorHandler: ErrorHandler = (err, c) => {
     const retryAfterSeconds = Math.max(1, Math.ceil(err.retryAfterMs / 1000));
     c.header('Retry-After', String(retryAfterSeconds));
     return c.json(
-      { statusCode: 429, message: err.message, retryAfterSeconds },
+      errorBody(429, err.message, { retryAfterSeconds }),
       429,
     );
   }
@@ -78,7 +82,7 @@ export const globalErrorHandler: ErrorHandler = (err, c) => {
     const retryAfterSeconds = Math.max(1, Math.ceil(err.retryAfterMs / 1000));
     c.header('Retry-After', String(retryAfterSeconds));
     return c.json(
-      { statusCode: 429, message: err.message, retryAfterSeconds },
+      errorBody(429, err.message, { retryAfterSeconds }),
       429,
     );
   }
@@ -87,7 +91,7 @@ export const globalErrorHandler: ErrorHandler = (err, c) => {
   if (boomStatus !== null) {
     const message =
       err instanceof Error && err.message ? err.message : 'Request failed';
-    return c.json({ statusCode: boomStatus, message }, boomStatus as any);
+    return c.json(errorBody(boomStatus, message), boomStatus as any);
   }
 
   // Bun's protocol-level body cap (maxRequestBodySize) rejects the request while
@@ -95,10 +99,10 @@ export const globalErrorHandler: ErrorHandler = (err, c) => {
   // it the same way the /api/* Content-Length guard does, and keep it out of the
   // error log so oversized uploads do not look like crashes.
   if (err instanceof Error && err.message.includes('maxRequestBodySize')) {
-    return c.json({ statusCode: 413, message: 'Request body too large (max 10MB)' }, 413);
+    return c.json(errorBody(413, 'Request body too large (max 10MB)'), 413);
   }
 
   log.error({ err }, 'Unhandled error');
   // Never expose internal error details to clients
-  return c.json({ statusCode: 500, message: 'Internal server error' }, 500);
+  return c.json(errorBody(500, 'Internal server error'), 500);
 };
