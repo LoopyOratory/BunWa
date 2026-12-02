@@ -52,6 +52,12 @@ Environment: local BunWa server `http://127.0.0.1:3001`, QA SQLite store, full G
   - `callpeer` → `personal`: rang, personal auto-accepted in under 1s, both connected, ended cleanly.
   - Both sessions: `webjs`, `shims`, `audioTap` true; all VoIP modules loaded.
   - Business guard: `calltest` reports `isBusiness:true`, `calls:false`; `/api/calltest/calls/start` returns HTTP 409 with reason `whatsapp_business`.
+- Session-to-session matrix (2026-12-02):
+  - Started `callpeer` (233205167388 / Mr. T) for the test; it reached `WORKING`, `isBusiness:false`, `calls:true`.
+  - Messaging: `personal → callpeer`, `callpeer → personal`, and `calltest → callpeer` all delivered with the expected body; target rows read back correctly.
+  - `callpeer → calltest` was refused **429** by the sending policy (new reachout / cooldown), which is the designed anti-ban behavior, not a transport failure.
+  - Calling: `personal → callpeer` and `callpeer → personal` both rang, were accepted, reached `connected:true` on both sides, and ended cleanly; no active calls remained.
+  - `callpeer` was stopped afterward to restore the pre-test state; `personal` and `calltest` remain `WORKING`. `calltest` is a WhatsApp Business account, so calls on that session remain correctly unsupported.
 - Groups: list, group info, and participants read correctly.
 - User confirmed **blue read ticks work**.
 - Agent-to-agent call: Gemini Live (personal) ↔ Fish Audio S2.1 Pro (callpeer), one controlled call, separated virtual sinks, manually ended; both sessions remained WORKING and no calls were left active. Transcript showed a coherent tomato-plant conversation.
