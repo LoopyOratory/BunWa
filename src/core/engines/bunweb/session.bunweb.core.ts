@@ -3010,7 +3010,7 @@ export class WhatsappSessionBunWebCore extends WhatsappSession {
     const result: BUNWAChatPresences[] = [];
     for (const remoteJid in this.store.presences) {
       const storedPresences = this.store.presences[remoteJid];
-      result.push(this.toWahaPresences(remoteJid, storedPresences));
+      result.push(this.toBunwaPresences(remoteJid, storedPresences));
     }
     return result;
   }
@@ -3023,7 +3023,7 @@ export class WhatsappSessionBunWebCore extends WhatsappSession {
       await sleep(1000);
     }
     const result = this.store.presences[jid];
-    return this.toWahaPresences(jid, result);
+    return this.toBunwaPresences(jid, result);
   }
 
   @Activity()
@@ -3630,7 +3630,7 @@ export class WhatsappSessionBunWebCore extends WhatsappSession {
     this.events2.get(BUNWAEvents.PRESENCE_UPDATE).switch(
       fromEvent(this.sock.ev, 'presence.update').pipe(
         filter((presence: any) => this.jids.include(presence.id)),
-        map((data: any) => this.toWahaPresences(data.id, data.presences)),
+        map((data: any) => this.toBunwaPresences(data.id, data.presences)),
         share(),
       ),
     );
@@ -4240,7 +4240,7 @@ export class WhatsappSessionBunWebCore extends WhatsappSession {
     };
   }
 
-  private toWahaPresences(
+  private toBunwaPresences(
     remoteJid: string,
     storedPresences: { [participant: string]: PresenceData },
   ): BUNWAChatPresences {
