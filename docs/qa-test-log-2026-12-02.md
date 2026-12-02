@@ -96,11 +96,12 @@ Gaps found:
 
 ## Code state at logging time
 
-Committed in `1b3ed9f` and pushed to `origin/main`:
+Committed in `9a18039` and pushed to `origin/main`:
 - Every environment variable and webhook header uses `BUNWA_*` / `X-BUNWA-*`; the legacy env alias and old localStorage key migration were removed.
+- WEBJS direction normalization, hybrid RAG relevance, prompt boundaries, owner-only session trees, call supervisor.
+- Frontend API types and lint cleanup; dependency updates.
 - Security headers, `Idempotency-Key` replay protection, consistent JSON errors and API 404 JSON.
-- Dashboard credential rotated; dependency audit fix (critical finding removed).
+- Dashboard credential rotated.
 - UI contrast, lazy loading and error-shape changes from the quality pass.
-- Temporary QA helpers (`scripts/_accept-watch.ts`, prior pairing helpers) are kept out of the product path where possible.
 
 Working tree is clean after the commit and frontend rebuild.
