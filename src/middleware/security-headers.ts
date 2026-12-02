@@ -15,7 +15,7 @@ export function securityHeaders(): MiddlewareHandler {
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('X-Frame-Options', 'DENY');
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-    c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    c.header('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
     c.header('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
 
     if (c.req.path.startsWith('/api/')) {

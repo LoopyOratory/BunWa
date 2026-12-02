@@ -21,7 +21,7 @@ describe('security headers', () => {
     expect(api.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(api.headers.get('X-Frame-Options')).toBe('DENY');
     expect(api.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
-    expect(api.headers.get('Permissions-Policy')).toContain('microphone=()');
+    expect(api.headers.get('Permissions-Policy')).toContain('microphone=(self)');
     expect(api.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
 
     const html = await app().request('/');
