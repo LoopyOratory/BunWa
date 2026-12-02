@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'bun:test';
 import {
   formatPairingCode,
+  isWebjsMessageFromMe,
   mapWwebjsMessageType,
   splitProxyConfig,
   toGroupParticipant,
@@ -55,5 +56,24 @@ describe('WEBJS mappers', () => {
   it('presents pairing codes as ABCD-EFGH', () => {
     expect(formatPairingCode('ABCDEFGH')).toBe('ABCD-EFGH');
     expect(formatPairingCode('SHORT')).toBe('SHORT');
+  });
+
+  it('uses the serialized id when a LID echo reports fromMe=false', () => {
+    // whatsapp-web.js can emit a message this device sent through the LID path
+    // with fromMe=false. The stored id is still true_<chat>_<id>; treating it
+    // as inbound made the agent answer its own image/document thumbnail.
+    expect(
+      isWebjsMessageFromMe({
+        fromMe: false,
+        id: { _serialized: 'true_104024812597502@lid_3EB0IMAGE' },
+      }),
+    ).toBe(true);
+    expect(
+      isWebjsMessageFromMe({
+        fromMe: false,
+        id: { _serialized: 'false_104024812597502@lid_3EB0INBOUND' },
+      }),
+    ).toBe(false);
+    expect(isWebjsMessageFromMe({ fromMe: true, id: '$1' })).toBe(true);
   });
 });

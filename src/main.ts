@@ -15,6 +15,7 @@ import { globalErrorHandler } from './middleware/error-handler';
 import { securityHeaders } from './middleware/security-headers';
 import { idempotency } from './middleware/idempotency';
 import { usingEncryptionKeyFallback } from './core/security/secret-box';
+import { hardenSessionPermissions } from './core/security/session-permissions';
 import { chatRuntime } from './core/agent/chat-runtime';
 import { agentService } from './core/agent/agent.service';
 import { createApiRouter } from './api';
@@ -143,7 +144,9 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 async function bootstrap() {
+  if (process.platform !== 'win32') process.umask(0o077);
   log.info(`BUNWA (WhatsApp HTTP API) - Running ${VERSION.tier} version...`);
+  hardenSessionPermissions();
 
   // Sealed keys (agent sk_agent_*, MCP keys, external-server headers) are only
   // recoverable while the encryption master secret stays stable. Warn while it

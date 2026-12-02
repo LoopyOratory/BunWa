@@ -65,10 +65,6 @@ import { CreateSessionDialog } from "@/components/create-session-dialog"
 import { SessionDetailDialog } from "@/pages/session-detail-dialog"
 import { celebrate, CountUp, Stagger, StaggerItem } from "@/components/dream"
 
-interface SessionsPageProps {
-  onNavigate?: (page: string, options?: { sessionName?: string }) => void
-}
-
 type SessionAccount = NonNullable<Session["me"]>
 
 /* The list route (GET /api/sessions) returns SessionInfo without `me`; only
@@ -112,7 +108,7 @@ function accountEmptyHint(status: Session["status"]): string {
     : "No account is linked while the session is not connected."
 }
 
-export function SessionsPage(_props?: SessionsPageProps) {
+export function SessionsPage() {
   const navigate = useNavigate()
   const [sessions, setSessions] = useState<Session[]>([])
   const [loading, setLoading] = useState(true)
@@ -139,12 +135,12 @@ export function SessionsPage(_props?: SessionsPageProps) {
   }, [withAccounts])
 
   useEffect(() => {
-    loadSessions()
+    queueMicrotask(loadSessions)
     const interval = setInterval(loadSessions, 3000)
     return () => clearInterval(interval)
   }, [loadSessions])
 
-  const handleAction = async (label: string, fn: () => Promise<any>) => {
+  const handleAction = async (label: string, fn: () => Promise<unknown>) => {
     try {
       await fn()
       celebrate()

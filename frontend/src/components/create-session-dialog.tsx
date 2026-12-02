@@ -23,6 +23,7 @@ import {
   QrCode,
   Copy,
 } from "lucide-react"
+import { errorMessage } from "@/lib/errors"
 
 const ENGINES = [
   {
@@ -68,18 +69,23 @@ export function CreateSessionDialog({ open, onOpenChange, onCreated }: CreateSes
   // Reset state when dialog opens/closes
   useEffect(() => {
     if (!open) {
-      setStep("create")
-      setSessionName("")
-      setEngine("noweb")
-      setLoading(false)
-      setCreateError(null)
-      setStatus(null)
-      setQrCode(null)
-      setPairingPhone("")
-      setPairingCode(null)
-      setPairingError(null)
-      setCreatedSessionName(null)
-      if (pollRef.current) clearInterval(pollRef.current)
+      // Defer the reset out of the effect body: React 19 warns about
+      // synchronous state updates during an effect, and the dialog is already
+      // closing so a microtask is early enough to clear the form.
+      queueMicrotask(() => {
+        setStep("create")
+        setSessionName("")
+        setEngine("noweb")
+        setLoading(false)
+        setCreateError(null)
+        setStatus(null)
+        setQrCode(null)
+        setPairingPhone("")
+        setPairingCode(null)
+        setPairingError(null)
+        setCreatedSessionName(null)
+        if (pollRef.current) clearInterval(pollRef.current)
+      })
     }
   }, [open])
 
@@ -122,15 +128,15 @@ export function CreateSessionDialog({ open, onOpenChange, onCreated }: CreateSes
     setLoading(true)
     setCreateError(null)
     try {
-      const config: Record<string, any> = engine === "webjs" ? { engine: "webjs" } : {}
+      const config: Record<string, unknown> = engine === "webjs" ? { engine: "webjs" } : {}
       if (autoStart) config.autoStart = true
       await api.createSessionWithConfig(sessionName.trim(), config)
       await api.startSession(sessionName.trim())
       setCreatedSessionName(sessionName.trim())
       setStatus("STARTING")
       toast.success("Session created, starting now")
-    } catch (e: any) {
-      const message = e.message || "Failed to create session"
+    } catch (e) {
+      const message = errorMessage(e, "Failed to create session")
       setCreateError(message)
       toast.error(message)
       setLoading(false)

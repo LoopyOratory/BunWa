@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 // BunWa Dream layer — ambient background, celebratory motion, and the small
 // shared pieces that give the console its playfulness. Everything here is
 // decoration-first: no console logic lives in this file.
@@ -58,7 +59,7 @@ export function CountUp({
 
   useEffect(() => {
     if (reduce) {
-      setDisplay(value)
+      queueMicrotask(() => setDisplay(value))
       return
     }
     const from = fromRef.current

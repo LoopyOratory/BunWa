@@ -38,6 +38,8 @@ import type {
   UserProfileSummary,
   UserSegment,
 } from './agent.types';
+import { filterKnowledgeHits } from './knowledge-relevance';
+import { REFERENCE_DATA_POLICY, wrapReferenceData } from './prompt-safety';
 import { composePrompt, BUILDER_QUESTIONS, nextQuestion, type BuilderAnswers, type BuilderQuestion } from './agent.builder';
 import { cache } from '../cache/redis-cache';
 import { probeModelSettings } from './model-probe';
@@ -524,7 +526,14 @@ export class AgentService {
     const provider = getEmbeddingProvider();
     const [vector] = await provider.embed([text], 'query');
     if (!vector?.length) return [];
-    return (await getStore()).searchKnowledge(agentId, vector, provider.model, Math.max(1, Math.min(limit, 20)));
+    const store = await getStore();
+    const hits = await store.searchKnowledge(
+      agentId,
+      vector,
+      provider.model,
+      Math.max(1, Math.min(limit, 20)),
+    );
+    return filterKnowledgeHits(hits, text);
   }
 
   async deleteKnowledge(agentId: string, sourceId: string): Promise<boolean> {
@@ -693,7 +702,7 @@ export class AgentService {
     const agent = await this.getAgent(agentId);
     if (!agent) return null;
     const skills = (await this.listSkills(agentId)).filter((skill) => skill.enabled);
-    const lines = [agent.prompt];
+    const lines = [agent.prompt, '', REFERENCE_DATA_POLICY];
     if (skills.length) {
       lines.push('', '## Skills');
       for (const skill of skills) {
@@ -705,17 +714,17 @@ export class AgentService {
     if (query?.trim()) {
       const hits = await this.searchKnowledge(agentId, query, 4).catch(() => []);
       if (hits.length) {
-        lines.push('', '## Knowledge', 'Use these passages when they answer the question. Do not invent details beyond them.');
+        lines.push('', '## Knowledge', 'Use these passages only when they answer the question. Do not invent details beyond them.');
         for (const hit of hits) {
           lines.push('', `### ${hit.sourceName} · chunk ${hit.index + 1}`);
-          lines.push(hit.text);
+          lines.push(wrapReferenceData('knowledge', hit.text));
         }
       }
     }
     if (userId) {
       const profile = await this.buildProfileContext(userId);
       if (profile) {
-        lines.push('', '## User profile', 'Use this only to adapt tone, channel, and next steps. Do not invent facts or treat it as a script.', profile.text);
+        lines.push('', '## User profile', 'Use this only to adapt tone, channel, and next steps. Do not invent facts or treat it as a script.', wrapReferenceData('user_profile', profile.text));
       }
     }
     return lines.join('\n');

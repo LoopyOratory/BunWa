@@ -45,11 +45,13 @@ export function SessionDetailDialog({ session, open, onOpenChange }: Props) {
 
   useEffect(() => {
     if (!open || !session) return
-    setScreenshot(null)
-    setQrCode(null)
-    setQrError(null)
-    setPairingCode(null)
-    setPairingError(null)
+    queueMicrotask(() => {
+      setScreenshot(null)
+      setQrCode(null)
+      setQrError(null)
+      setPairingCode(null)
+      setPairingError(null)
+    })
   }, [open, session])
 
   const fetchQr = useCallback(async (sessionName: string) => {

@@ -12,6 +12,7 @@ import { toast } from "sonner"
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { ErrorState, Skeleton, StatRowSkeleton } from "@/components/primitives"
+import { errorMessage } from "@/lib/errors"
 
 interface InfraConfig {
   database: { type: string; host: string; port: string; username: string; password: string; name: string; ssl: boolean }
@@ -60,10 +61,10 @@ export function InfrastructurePage() {
     if (!silent) { setLoading(true); setError(null) }
     try {
       const loaded = await api.getInfraConfig()
-      setConfig(loaded)
+      setConfig(loaded as unknown as InfraConfig)
       setSavedSnapshot(JSON.stringify(loaded))
-    } catch (err: any) {
-      if (!silent) setError(err?.message || "Could not load configuration")
+    } catch (err) {
+      if (!silent) setError(errorMessage(err, "Could not load configuration"))
     } finally {
       if (!silent) setLoading(false)
     }
@@ -75,7 +76,7 @@ export function InfrastructurePage() {
       await api.saveInfraConfig(config)
       await loadConfig(true)
       toast.success("Configuration saved. Applies to new sessions; restart for everything.")
-    } catch (err: any) { toast.error(err?.message || "Failed to save config") }
+    } catch (err) { toast.error(errorMessage(err, "Failed to save config")) }
     setSaving(false)
   }
 
@@ -85,8 +86,8 @@ export function InfrastructurePage() {
       const res = await api.testDatabase(config.database)
       if (res.ok) toast.success(res.version ? `Connected: ${res.version}` : "Connection OK")
       else toast.error(res.message || "Could not connect")
-    } catch (err: any) {
-      toast.error(err?.message || "Could not connect")
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not connect"))
     }
     setTesting(false)
   }
@@ -96,7 +97,7 @@ export function InfrastructurePage() {
     try {
       await api.restartServer()
       toast.success("Server restarting. The console will reconnect shortly.")
-    } catch (err: any) { toast.error(err?.message || "Failed to restart") }
+    } catch (err) { toast.error(errorMessage(err, "Failed to restart")) }
   }
 
   return (

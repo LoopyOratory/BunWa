@@ -238,10 +238,12 @@ function ModelSettingsDialog({
 
   useEffect(() => {
     if (!open) return
-    setApiKey("")
-    setFallbackApiKey("")
-    setResults([])
-    setLoading(true)
+    queueMicrotask(() => {
+      setApiKey("")
+      setFallbackApiKey("")
+      setResults([])
+      setLoading(true)
+    })
     agentApi
       .modelSettings()
       .then((current) => setSettings(current))
@@ -477,30 +479,32 @@ function CreateAgentDialog({
 
   useEffect(() => {
     if (!open) return
-    setStep("Basics")
-    setName("")
-    setModel("")
-    setFallbackModel("")
-    setVoice("")
-    setPrompt("")
-    setPromptMode("builder")
-    setQuestions([])
-    setQuestionIndex(0)
-    setAnswers({})
-    setAnswer("")
-    setMessages([])
-    setSkills([])
-    setKnowledge([])
-    setSkillName("")
-    setSkillInstructions("")
-    setKnowledgeName("")
-    setKnowledgeKind("text")
-    setKnowledgeContent("")
-    setKnowledgeFile(null)
-    setSelectedMcpTools([])
-    setReviewEnabled(true)
-    setBusy(false)
-    setSaving(false)
+    queueMicrotask(() => {
+      setStep("Basics")
+      setName("")
+      setModel("")
+      setFallbackModel("")
+      setVoice("")
+      setPrompt("")
+      setPromptMode("builder")
+      setQuestions([])
+      setQuestionIndex(0)
+      setAnswers({})
+      setAnswer("")
+      setMessages([])
+      setSkills([])
+      setKnowledge([])
+      setSkillName("")
+      setSkillInstructions("")
+      setKnowledgeName("")
+      setKnowledgeKind("text")
+      setKnowledgeContent("")
+      setKnowledgeFile(null)
+      setSelectedMcpTools([])
+      setReviewEnabled(true)
+      setBusy(false)
+      setSaving(false)
+    })
     void agentApi
       .mcpTools()
       .then((catalog) => setMcpTools(catalog.tools))
@@ -1040,10 +1044,12 @@ function AgentDetailDialog({
 
   useEffect(() => {
     if (!agent) return
-    setPrompt(agent.prompt)
-    setModel(agent.model ?? "")
-    setFallbackModel(agent.fallbackModel ?? "")
-    setLoading(true)
+    queueMicrotask(() => {
+      setPrompt(agent.prompt)
+      setModel(agent.model ?? "")
+      setFallbackModel(agent.fallbackModel ?? "")
+      setLoading(true)
+    })
     Promise.all([
       agentApi.listSkills(agent.id),
       agentApi.listKnowledge(agent.id),
@@ -1752,7 +1758,7 @@ export function AgentsPage() {
   }
 
   useEffect(() => {
-    void load()
+    queueMicrotask(() => void load())
   }, [])
 
   // Live interaction push: agent.activity events update the roster in under a

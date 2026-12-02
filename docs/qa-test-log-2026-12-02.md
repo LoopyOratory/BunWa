@@ -13,7 +13,7 @@ Environment: local BunWa server `http://127.0.0.1:3001`, QA SQLite store, full G
 
 ## Passed
 
-- Full test suite: **903 passed / 4 skipped / 0 failed**, 907 tests across 113 files, 3,790 expectations, ~17s.
+- Full test suite: **915 passed / 4 skipped / 0 failed**, 919 tests across 116 files, 3,814 expectations, ~17s.
 - WEBJS outbound to self: text, image, voice note, PDF document — all reached `ack: READ`.
 - WEBJS inbound on the chat-bound `calltest` session:
   - text message → human-paced reply in ~25s
@@ -58,12 +58,16 @@ Environment: local BunWa server `http://127.0.0.1:3001`, QA SQLite store, full G
 
 ## Failed / known issues
 
-- **WEBJS inbound documents are unreliable.** An invalid PDF correctly returned “couldn’t view the attachment.” A valid PDF resolved as `application/pdf`, but the reply described the previous red image instead of the document. Needs investigation in WEBJS media/thumbnail event handling.
-- **Knowledge search has no relevance threshold.** A nonsense/irrelevant query still returns the nearest chunk (for example, a MANGO-77 query returned the return-policy chunk at score 0.57). The prompt tells the model to use passages only when relevant, but irrelevant context can still pollute the prompt.
-- **Frontend ESLint still fails:** 156 problems (109 `no-explicit-any`, 27 `react-hooks/set-state-in-effect`, plus unused vars/hook-rule findings). Build and typecheck pass; lint is not a clean gate yet.
+- **WEBJS inbound documents: fixed.** `message_create` can report `fromMe:false` for an outgoing LID message while its serialized id starts `true_`; the engine now derives direction from the id, so it no longer answers its own document/image echo. A controlled PDF send was processed once as a document with no phantom image event.
+- **Knowledge search relevance: fixed.** Retrieval now has an absolute floor plus a lexical-overlap gate for mid-confidence hits and a strong-semantic bypass. Live: "What is the return window?" returned the policy chunk; "purple elephant quantum banana" and "MANGO-77" returned zero hits. Configurable with `BUNWA_KNOWLEDGE_MIN_SCORE` / `BUNWA_KNOWLEDGE_STRONG_SCORE`.
+- **Frontend ESLint: clean.** `eslint src` exits 0 after replacing the API boundary's `any` types with `unknown`/interfaces, deferring reset effects, and documenting the remaining compiler-advisory disables. TypeScript build and Vite build pass.
+- **Prompt-injection boundaries: added.** Knowledge and user-profile blocks are wrapped in explicit untrusted-data tags, with a system-level rule to ignore instructions inside them; the prompt inspector shows the policy and boundaries.
+- **Session credentials: tightened.** Session trees are chmod 700/600 at boot and the process umask is 077; they remain plaintext by design for WhatsApp's engines.
+- **Call supervision: added.** `scripts/call-supervisor.ts` restarts an exited Gemini/Fish agent with exponential backoff and a restart ceiling.
+- **Dependencies: critical removed.** `bun audit` is down to 9 residual advisories (4 high, 5 moderate), mostly Puppeteer install-time tooling and a Zod 3 copy pinned by Chromium Bidi.
 - `callpeer` has no inbound auto-answer watcher; only `personal` runs one.
 - Attachment resolution logs “timed out” even after a successful resolution; likely a timer that is not cleared. Cosmetic, but noisy.
-- Fish bridge has no restart supervisor. The Gemini live agent exits on live-socket close, but the supervisor used during testing is not a committed service.
+- Real-phone document and long-call/reconnect tests are still pending; the committed supervisor restarts exited processes but cannot rescue a hung live socket by itself.
 
 ## Security review (2026-12-02)
 

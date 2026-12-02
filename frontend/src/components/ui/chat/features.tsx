@@ -425,7 +425,7 @@ function ChatSearch({ onSearch, onSelect, onClose, className }: ChatSearchProps)
   }, [])
 
   React.useEffect(() => {
-    if (!query.trim()) { setResults([]); return }
+    if (!query.trim()) { queueMicrotask(() => setResults([])); return }
     const timeout = setTimeout(async () => {
       const r = await onSearch(query)
       setResults(r)

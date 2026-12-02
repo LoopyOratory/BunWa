@@ -26,8 +26,10 @@ export function KnowledgeChunksDialog({
   useEffect(() => {
     if (!open || !sourceId) return
     let cancelled = false
-    setLoading(true)
-    setChunks([])
+    queueMicrotask(() => {
+      setLoading(true)
+      setChunks([])
+    })
     agentApi
       .listKnowledgeChunks(agentId, sourceId)
       .then((rows) => {

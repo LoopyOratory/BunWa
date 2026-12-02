@@ -86,6 +86,7 @@ import {
 } from '../../media/media-input';
 import {
   formatPairingCode,
+  isWebjsMessageFromMe,
   mapWwebjsMessageType,
   splitProxyConfig,
   toGroupParticipant,
@@ -416,7 +417,11 @@ export class WhatsappSessionWebJs extends WhatsappSession {
    * id so downstream consumers (webhooks, WS, chat runtime) see one event.
    */
   private async emitInbound(msg: any): Promise<void> {
-    if (!this.jids.include(msg.fromMe ? msg.to : msg.from)) return;
+    // `message` and `message_create` can both fire for a message this device
+    // sent. The serialized id is the reliable direction marker when fromMe is
+    // stale on a LID event; never route an outbound echo through answer().
+    if (isWebjsMessageFromMe(msg)) return;
+    if (!this.jids.include(msg.from)) return;
     try {
       const waMsg = this.mapIncomingMessage(msg);
       if (waMsg.id) {
@@ -594,7 +599,7 @@ export class WhatsappSessionWebJs extends WhatsappSession {
     // Outgoing messages (from me) and incoming fallback (when the 'message'
     // event does not fire for LID-addressed chats).
     this.client.on('message_create', (msg: any) => {
-      if (msg.fromMe) {
+      if (isWebjsMessageFromMe(msg)) {
         if (!this.jids.include(msg.to)) return;
         const waMsg = this.mapIncomingMessage(msg);
         msgAny$.next(waMsg);
@@ -609,14 +614,15 @@ export class WhatsappSessionWebJs extends WhatsappSession {
     // WAMessageAckBody: consumers read `ackName`, and a bare `status` string
     // (the previous shape) was invisible to them.
     this.client.on('message_ack', (msg: any, ack: number) => {
-      if (!this.jids.include(msg.fromMe ? msg.to : msg.from)) return;
+      const fromMe = isWebjsMessageFromMe(msg);
+      if (!this.jids.include(fromMe ? msg.to : msg.from)) return;
       const numericAck = Number.isFinite(ack) ? ack : WAMessageAck.PENDING;
       msgAck$.next({
         id: this.messageIdSerialized(msg.id),
         from: msg.from || '',
         to: msg.to || '',
-        participant: msg.fromMe ? undefined : msg.from,
-        fromMe: Boolean(msg.fromMe),
+        participant: fromMe ? undefined : msg.from,
+        fromMe,
         ack: numericAck,
         ackName: WAMessageAck[numericAck] || 'UNKNOWN',
         timestamp: Date.now(),
@@ -1790,6 +1796,7 @@ export class WhatsappSessionWebJs extends WhatsappSession {
   private mapIncomingMessage(msg: any): any {
     const ack = Number.isFinite(msg.ack) ? Number(msg.ack) : WAMessageAck.PENDING;
     const contextInfo = msg._data?.contextInfo;
+    const fromMe = isWebjsMessageFromMe(msg);
     return {
       id: this.messageIdSerialized(msg.id),
       from: msg.from || '',
@@ -1802,9 +1809,9 @@ export class WhatsappSessionWebJs extends WhatsappSession {
       isForwarded: Boolean(msg.isForwarded),
       // `fromMe`, the field BUNWEB and every consumer (dashboard, Chatwoot,
       // webhooks) read; this used to be `isFromMe`.
-      fromMe: Boolean(msg.fromMe),
+      fromMe,
       // BUNWEB marks every engine-originated message `api` and inbound `app`.
-      source: msg.fromMe ? 'api' : 'app',
+      source: fromMe ? 'api' : 'app',
       hasMedia: Boolean(msg.hasMedia),
       mediaMimeType: msg._data?.mimetype || undefined,
       ack,
@@ -1825,13 +1832,14 @@ export class WhatsappSessionWebJs extends WhatsappSession {
 
   private mapMessageToWAMessage(msg: any): WAMessage {
     const ack = Number.isFinite(msg.ack) ? Number(msg.ack) : WAMessageAck.PENDING;
+    const fromMe = isWebjsMessageFromMe(msg);
     return {
       id: this.messageIdSerialized(msg.id),
       from: msg.from || '',
       to: msg.to || '',
       timestamp: msg.timestamp || Math.floor(Date.now() / 1000),
-      fromMe: Boolean(msg.fromMe),
-      source: msg.fromMe ? 'api' : 'app',
+      fromMe,
+      source: fromMe ? 'api' : 'app',
       body: msg.body || '',
       type: mapWwebjsMessageType(msg.type || 'text'),
       author: msg.author || undefined,

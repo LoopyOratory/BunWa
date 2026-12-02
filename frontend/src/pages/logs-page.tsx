@@ -67,6 +67,8 @@ export function LogsPage() {
   const [detailLog, setDetailLog] = useState<AuditLog | null>(null)
   const limit = 50
 
+  // Paginated query: page/filter changes reload; loadLogs is intentionally local.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadLogs() }, [page, severityFilter])
 
   async function loadLogs() {

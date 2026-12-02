@@ -104,3 +104,21 @@ export function splitProxyConfig(config: {
 export function formatPairingCode(code: string): string {
   return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
 }
+
+/**
+ * Decide whether a whatsapp-web.js message came from this account.
+ *
+ * `msg.fromMe` is occasionally false on `message_create` events for a message
+ * this device sent through the LID addressing path (the stored message id
+ * still starts `true_`). Treating that echo as inbound made the agent answer
+ * its own image/document thumbnail and reply to the wrong chat. The serialized
+ * id is the authoritative direction marker in that case.
+ */
+export function isWebjsMessageFromMe(message: any): boolean {
+  if (message?.fromMe === true || message?.id?.fromMe === true) return true;
+  const serialized =
+    typeof message?.id === 'string'
+      ? message.id
+      : message?.id?._serialized || message?.id?.$1 || '';
+  return typeof serialized === 'string' && serialized.startsWith('true_');
+}

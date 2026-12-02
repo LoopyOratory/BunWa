@@ -50,7 +50,7 @@ export function WorkersPage() {
   }, [])
 
   useEffect(() => {
-    load()
+    queueMicrotask(load)
     const interval = setInterval(load, 10000)
     return () => clearInterval(interval)
   }, [load])

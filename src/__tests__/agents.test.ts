@@ -444,7 +444,7 @@ describe('agent store', () => {
     expect(prompt).toContain('## User profile');
     expect(prompt).toContain('<user_profile>');
     expect(prompt).toContain('Communication: tone=concise.');
-    expect((await service.effectivePrompt(agent.id))?.includes('<user_profile>')).toBe(false);
+    expect((await service.effectivePrompt(agent.id))?.includes('Use this only to adapt tone')).toBe(false);
 
     setAgentStoreForTests(null);
     await store.close();

@@ -33,6 +33,7 @@ import {
   Activity,
   Power,
 } from "lucide-react"
+import { errorMessage } from "@/lib/errors"
 import { api, type Session } from "@/lib/api"
 import { PageLayout } from "@/components/page-layout"
 import { toast } from "sonner"
@@ -61,7 +62,7 @@ interface AppConfig {
   conversations?: { sort?: string; status?: string[] }
   templates?: Record<string, string>
   webhookUrl?: string
-  [key: string]: any
+  [key: string]: unknown
 }
 
 interface App {
@@ -544,16 +545,16 @@ export function AppsPage() {
       const [appList, sessionList] = await Promise.all([api.getApps(), api.getSessions()])
       setApps((appList || []) as App[])
       setSessions(sessionList)
-    } catch (err: any) {
-      setError(err?.message || "Could not load apps")
+    } catch (err) {
+      setError(errorMessage(err, "Could not load apps"))
     } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => {
-    load()
-  }, [])
+  // Initial load only: `load` is recreated each render and must not retrigger it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { queueMicrotask(load) }, [])
 
   const resetForm = () => {
     setForm({ ...DEFAULT_FORM, config: { ...DEFAULT_FORM.config } })
@@ -604,8 +605,8 @@ export function AppsPage() {
       setCreating(false)
       resetForm()
       load()
-    } catch (err: any) {
-      toast.error("Failed to create: " + (err.message || "Unknown error"))
+    } catch (err) {
+      toast.error("Failed to create: " + (errorMessage(err, "Unknown error")))
     }
   }
 
@@ -622,8 +623,8 @@ export function AppsPage() {
       setEditing(null)
       resetForm()
       load()
-    } catch (err: any) {
-      toast.error("Failed to update: " + (err.message || "Unknown error"))
+    } catch (err) {
+      toast.error("Failed to update: " + (errorMessage(err, "Unknown error")))
     }
   }
 
@@ -632,8 +633,8 @@ export function AppsPage() {
       await api.deleteApp(app.id)
       toast.success("App deleted")
       load()
-    } catch (err: any) {
-      toast.error("Failed to delete: " + (err.message || "Unknown error"))
+    } catch (err) {
+      toast.error("Failed to delete: " + (errorMessage(err, "Unknown error")))
     }
   }
 
@@ -642,8 +643,8 @@ export function AppsPage() {
       await api.updateApp(app.id, { enabled })
       toast.success(enabled ? "App enabled" : "App disabled")
       load()
-    } catch (err: any) {
-      toast.error("Failed to toggle: " + (err.message || "Unknown error"))
+    } catch (err) {
+      toast.error("Failed to toggle: " + (errorMessage(err, "Unknown error")))
     }
   }
 

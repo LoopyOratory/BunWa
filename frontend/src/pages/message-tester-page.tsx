@@ -19,6 +19,7 @@ import { EmptyState, ErrorState, Metric } from "@/components/primitives"
 import { mapSessionStatus, STATUS_DOT_CLASS } from "@/lib/status"
 import { PhoneInput } from "@/components/phone-input"
 import { splitJid, toChatId, DEFAULT_COUNTRY } from "@/lib/phone"
+import { errorMessage } from "@/lib/errors"
 
 const SESSION_DOT = STATUS_DOT_CLASS
 
@@ -94,12 +95,12 @@ export function MessageTesterPage() {
         setSessions(list)
         if (list.length > 0 && !session) setSession(list[0].name)
       })
-      .catch((err: any) => setSessionsError(err?.message || "Could not load sessions"))
+      .catch((err) => setSessionsError(errorMessage(err, "Could not load sessions")))
   }
 
-  useEffect(() => {
-    loadSessions()
-  }, [])
+  // Mount-only session list; loadSessions is intentionally local.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { queueMicrotask(loadSessions) }, [])
 
   function selectFile(file: File | null) {
     selectedFileRef.current = file
@@ -123,7 +124,7 @@ export function MessageTesterPage() {
     setSending(true); setResult(null)
     try {
       const file = selectedFileRef.current ?? fileInputRef.current?.files?.[0]
-      let res: any
+      let res: unknown
       if (type === "text") {
         res = await api.sendText(session, chatId, text)
       } else if (file) {
@@ -136,10 +137,10 @@ export function MessageTesterPage() {
       } else {
         toast.error("Please select a file"); setSending(false); return
       }
-      setResult({ success: true, messageId: res?.id || "sent" })
+      setResult({ success: true, messageId: (res as { id?: string } | undefined)?.id || "sent" })
       toast.success("Message sent")
-    } catch (err: any) {
-      setResult({ success: false, error: err.message || "Request failed" })
+    } catch (err) {
+      setResult({ success: false, error: errorMessage(err, "Request failed") })
     }
     setSending(false)
   }

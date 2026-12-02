@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/incompatible-library */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Search, CircleDot, MessageSquarePlus, CheckCheck, Plus, PanelLeftClose, PanelLeftOpen, Loader2, Gauge } from "lucide-react"

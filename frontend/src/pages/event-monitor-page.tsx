@@ -79,7 +79,7 @@ export function EventMonitorPage() {
     pausedRef.current = paused
   }, [paused])
 
-  const onMessage = useCallback((data: any) => {
+  const onMessage = useCallback((data: { event?: string; session?: string; payload?: unknown }) => {
     if (pausedRef.current) return
     idCounter.current += 1
     setEvents((prev) =>

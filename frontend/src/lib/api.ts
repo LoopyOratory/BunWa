@@ -1,10 +1,30 @@
+export interface SessionConfig extends Record<string, unknown> {
+  engine?: string
+}
+
 export interface Session {
   name: string
   status: "STOPPED" | "STARTING" | "WORKING" | "SCAN_QR_CODE" | "FAILED"
-  config: Record<string, any>
+  config: SessionConfig
   me?: { id: string; pushName?: string; isBusiness?: boolean; isEnterprise?: boolean }
-  presence?: any
+  presence?: unknown
   timestamps?: { activity: number }
+}
+
+/** A uploaded file as the BunWa REST API expects it (base64 data). */
+export interface UploadFile {
+  mimetype: string
+  filename: string
+  data: string
+}
+
+/** A Chatwoot-style app record returned by GET /api/apps. */
+export interface AppRecord extends Record<string, unknown> {
+  id: string
+  app: string
+  session?: string
+  enabled: boolean
+  config?: Record<string, unknown>
 }
 
 export interface Worker {
@@ -437,7 +457,7 @@ export const api = {
   getSession: (name: string) => request<Session>(`/api/sessions/${name}`),
   createSession: (name: string) =>
     request<Session>("/api/sessions", { method: "POST", body: JSON.stringify({ name }) }),
-  createSessionWithConfig: (name: string, config?: Record<string, any>) =>
+  createSessionWithConfig: (name: string, config?: Record<string, unknown>) =>
     request<Session>("/api/sessions", { method: "POST", body: JSON.stringify({ name, ...(config ? { config } : {}) }) }),
   startSession: (name: string) =>
     request<Session>(`/api/sessions/${name}/start`, { method: "POST" }),
@@ -449,7 +469,7 @@ export const api = {
     request<Session>(`/api/sessions/${name}/logout`, { method: "POST" }),
   deleteSession: (name: string) =>
     request<void>(`/api/sessions/${name}`, { method: "DELETE" }),
-  updateSession: (name: string, config: Record<string, any>) =>
+  updateSession: (name: string, config: Record<string, unknown>) =>
     request<Session>(`/api/sessions/${name}`, { method: "PUT", body: JSON.stringify({ config }) }),
   getQRCode: (name: string) => request<QRCodeResponse>(`/api/${name}/auth/qr`),
   getHistorySync: (name: string) => request<HistorySyncStatus>(`/api/${name}/sync`),
@@ -502,14 +522,14 @@ export const api = {
   deleteChat: (session: string, chatId: string) =>
     request<void>(`/api/${session}/chats/${encodeURIComponent(chatId)}`, { method: "DELETE" }),
   readChatMessages: (session: string, chatId: string) =>
-    request<any>(`/api/${session}/chats/${encodeURIComponent(chatId)}/read`, { method: "POST" }),
+    request<unknown>(`/api/${session}/chats/${encodeURIComponent(chatId)}/read`, { method: "POST" }),
   getContactPicture: (session: string, contactId: string) =>
     request<{ profilePictureURL?: string }>(`/api/contacts/profile-picture?session=${encodeURIComponent(session)}&contactId=${encodeURIComponent(contactId)}`, { method: "GET" }),
   /** Same-origin proxy: WhatsApp CDN URLs do not send CORS headers. */
   getContactPictureImageUrl: (session: string, contactId: string) =>
     `${API_BASE}/api/contacts/profile-picture/image?session=${encodeURIComponent(session)}&contactId=${encodeURIComponent(contactId)}`,
   editMessage: (session: string, chatId: string, messageId: string, text: string) =>
-    request<any>(`/api/${session}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}`, {
+    request<unknown>(`/api/${session}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}`, {
       method: "PUT",
       body: JSON.stringify({ text }),
     }),
@@ -518,63 +538,63 @@ export const api = {
       method: "DELETE",
     }),
   pinMessage: (session: string, chatId: string, messageId: string) =>
-    request<any>(`/api/${session}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/pin`, {
+    request<unknown>(`/api/${session}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/pin`, {
       method: "POST",
     }),
   unpinMessage: (session: string, chatId: string, messageId: string) =>
-    request<any>(`/api/${session}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/unpin`, {
+    request<unknown>(`/api/${session}/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/unpin`, {
       method: "POST",
     }),
   archiveChat: (session: string, chatId: string) =>
-    request<any>(`/api/${session}/chats/${encodeURIComponent(chatId)}/archive`, { method: "POST" }),
+    request<unknown>(`/api/${session}/chats/${encodeURIComponent(chatId)}/archive`, { method: "POST" }),
   unarchiveChat: (session: string, chatId: string) =>
-    request<any>(`/api/${session}/chats/${encodeURIComponent(chatId)}/unarchive`, { method: "POST" }),
+    request<unknown>(`/api/${session}/chats/${encodeURIComponent(chatId)}/unarchive`, { method: "POST" }),
   unreadChat: (session: string, chatId: string) =>
-    request<any>(`/api/${session}/chats/${encodeURIComponent(chatId)}/unread`, { method: "POST" }),
+    request<unknown>(`/api/${session}/chats/${encodeURIComponent(chatId)}/unread`, { method: "POST" }),
 
   // ==================== CHATTING ====================
   sendText: (session: string, chatId: string, text: string, replyTo?: string) =>
-    request<any>("/api/sendText", {
+    request<unknown>("/api/sendText", {
       method: "POST",
       body: JSON.stringify({ session, chatId, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
     }),
   sendSeen: (session: string, chatId: string) =>
-    request<any>("/api/sendSeen", {
+    request<unknown>("/api/sendSeen", {
       method: "POST",
       body: JSON.stringify({ session, chatId }),
     }),
   sendImage: (session: string, chatId: string, file: string | { mimetype: string; filename: string; data: string }, caption?: string) =>
-    request<any>("/api/sendImage", {
+    request<unknown>("/api/sendImage", {
       method: "POST",
       body: JSON.stringify({ session, chatId, file, caption }),
     }),
   sendFile: (session: string, chatId: string, file: string | { mimetype: string; filename: string; data: string }, caption?: string) =>
-    request<any>("/api/sendFile", {
+    request<unknown>("/api/sendFile", {
       method: "POST",
       body: JSON.stringify({ session, chatId, file, caption }),
     }),
   sendVoice: (session: string, chatId: string, file: string | { mimetype: string; filename: string; data: string }) =>
-    request<any>("/api/sendVoice", {
+    request<unknown>("/api/sendVoice", {
       method: "POST",
       body: JSON.stringify({ session, chatId, file }),
     }),
   sendVideo: (session: string, chatId: string, file: string | { mimetype: string; filename: string; data: string }, caption?: string, replyTo?: string) =>
-    request<any>("/api/sendVideo", {
+    request<unknown>("/api/sendVideo", {
       method: "POST",
       body: JSON.stringify({ session, chatId, file, caption, ...(replyTo ? { reply_to: replyTo } : {}) }),
     }),
   sendLocation: (session: string, chatId: string, latitude: number, longitude: number, title?: string) =>
-    request<any>("/api/sendLocation", {
+    request<unknown>("/api/sendLocation", {
       method: "POST",
       body: JSON.stringify({ session, chatId, latitude, longitude, title }),
     }),
-  sendPoll: (session: string, chatId: string, poll: any) =>
-    request<any>("/api/sendPoll", {
+  sendPoll: (session: string, chatId: string, poll: Record<string, unknown>) =>
+    request<unknown>("/api/sendPoll", {
       method: "POST",
       body: JSON.stringify({ session, chatId, poll }),
     }),
   sendButtons: (session: string, chatId: string, body: string, buttons: { id: string; text: string }[]) =>
-    request<any>("/api/sendButtons", {
+    request<unknown>("/api/sendButtons", {
       method: "POST",
       body: JSON.stringify({
         session,
@@ -583,13 +603,13 @@ export const api = {
         buttons: buttons.map((b) => ({ type: "reply", id: b.id, text: b.text })),
       }),
     }),
-  sendContactVcard: (session: string, chatId: string, contacts: any[]) =>
-    request<any>("/api/sendContactVcard", {
+  sendContactVcard: (session: string, chatId: string, contacts: Array<Record<string, unknown>>) =>
+    request<unknown>("/api/sendContactVcard", {
       method: "POST",
       body: JSON.stringify({ session, chatId, contacts }),
     }),
   sendLinkPreview: (session: string, chatId: string, url: string, title?: string) =>
-    request<any>("/api/sendLinkPreview", {
+    request<unknown>("/api/sendLinkPreview", {
       method: "POST",
       body: JSON.stringify({ session, chatId, url, title }),
     }),
@@ -604,22 +624,22 @@ export const api = {
       body: JSON.stringify({ session, chatId }),
     }),
   setReaction: (session: string, chatId: string, messageId: string, reaction: string) =>
-    request<any>("/api/reaction", {
+    request<unknown>("/api/reaction", {
       method: "PUT",
       body: JSON.stringify({ session, chatId, messageId, reaction }),
     }),
   setStar: (session: string, chatId: string, messageId: string, star: boolean) =>
-    request<any>("/api/star", {
+    request<unknown>("/api/star", {
       method: "PUT",
       body: JSON.stringify({ session, chatId, messageId, star }),
     }),
   forwardMessage: (session: string, chatId: string, messageId: string) =>
-    request<any>("/api/forwardMessage", {
+    request<unknown>("/api/forwardMessage", {
       method: "POST",
       body: JSON.stringify({ session, chatId, messageId }),
     }),
   reply: (session: string, chatId: string, text: string, replyTo: string) =>
-    request<any>("/api/reply", {
+    request<unknown>("/api/reply", {
       method: "POST",
       body: JSON.stringify({ session, chatId, text, reply_to: replyTo }),
     }),
@@ -645,12 +665,12 @@ export const api = {
   getContact: (session: string, contactId: string) =>
     request<Contact>(`/api/contacts?session=${session}&contactId=${contactId}`),
   blockContact: (session: string, contactId: string) =>
-    request<any>("/api/contacts/block", {
+    request<unknown>("/api/contacts/block", {
       method: "POST",
       body: JSON.stringify({ session, contactId }),
     }),
   unblockContact: (session: string, contactId: string) =>
-    request<any>("/api/contacts/unblock", {
+    request<unknown>("/api/contacts/unblock", {
       method: "POST",
       body: JSON.stringify({ session, contactId }),
     }),
@@ -664,26 +684,26 @@ export const api = {
       body: JSON.stringify({ name, participants }),
     }),
   leaveGroup: (session: string, id: string) =>
-    request<any>(`/api/${session}/groups/${id}/leave`, { method: "POST" }),
+    request<unknown>(`/api/${session}/groups/${id}/leave`, { method: "POST" }),
   getGroupParticipants: (session: string, id: string) =>
     request<GroupParticipant[]>(`/api/${session}/groups/${id}/participants`),
   addParticipants: (session: string, id: string, participants: string[]) =>
-    request<any>(`/api/${session}/groups/${id}/participants/add`, {
+    request<unknown>(`/api/${session}/groups/${id}/participants/add`, {
       method: "POST",
       body: JSON.stringify({ participants }),
     }),
   removeParticipants: (session: string, id: string, participants: string[]) =>
-    request<any>(`/api/${session}/groups/${id}/participants/remove`, {
+    request<unknown>(`/api/${session}/groups/${id}/participants/remove`, {
       method: "POST",
       body: JSON.stringify({ participants }),
     }),
   setGroupDescription: (session: string, id: string, description: string) =>
-    request<any>(`/api/${session}/groups/${id}/description`, {
+    request<unknown>(`/api/${session}/groups/${id}/description`, {
       method: "PUT",
       body: JSON.stringify({ description }),
     }),
   setGroupSubject: (session: string, id: string, subject: string) =>
-    request<any>(`/api/${session}/groups/${id}/subject`, {
+    request<unknown>(`/api/${session}/groups/${id}/subject`, {
       method: "PUT",
       body: JSON.stringify({ subject }),
     }),
@@ -696,19 +716,19 @@ export const api = {
   getChannel: (session: string, id: string) =>
     request<Channel>(`/api/${session}/channels/${id}`),
   followChannel: (session: string, id: string) =>
-    request<any>(`/api/${session}/channels/${id}/follow`, { method: "POST" }),
+    request<unknown>(`/api/${session}/channels/${id}/follow`, { method: "POST" }),
   unfollowChannel: (session: string, id: string) =>
-    request<any>(`/api/${session}/channels/${id}/unfollow`, { method: "POST" }),
+    request<unknown>(`/api/${session}/channels/${id}/unfollow`, { method: "POST" }),
   muteChannel: (session: string, id: string) =>
-    request<any>(`/api/${session}/channels/${id}/mute`, { method: "POST" }),
+    request<unknown>(`/api/${session}/channels/${id}/mute`, { method: "POST" }),
   unmuteChannel: (session: string, id: string) =>
-    request<any>(`/api/${session}/channels/${id}/unmute`, { method: "POST" }),
+    request<unknown>(`/api/${session}/channels/${id}/unmute`, { method: "POST" }),
 
   // ==================== LABELS ====================
   getLabels: (session: string) =>
     request<Label[]>(`/api/${session}/labels`),
   putLabelsToChat: (session: string, chatId: string, labels: string[]) =>
-    request<any>(`/api/${session}/labels/chats/${encodeURIComponent(chatId)}`, {
+    request<unknown>(`/api/${session}/labels/chats/${encodeURIComponent(chatId)}`, {
       method: "PUT",
       body: JSON.stringify({ labels }),
     }),
@@ -717,21 +737,21 @@ export const api = {
 
   // ==================== PROFILE ====================
   getProfile: (session: string) =>
-    request<any>(`/api/${session}/profile`),
+    request<unknown>(`/api/${session}/profile`),
   setProfileName: (session: string, name: string) =>
-    request<any>(`/api/${session}/profile/name`, {
+    request<unknown>(`/api/${session}/profile/name`, {
       method: "PUT",
       body: JSON.stringify({ name }),
     }),
   setProfileStatus: (session: string, status: string) =>
-    request<any>(`/api/${session}/profile/status`, {
+    request<unknown>(`/api/${session}/profile/status`, {
       method: "PUT",
       body: JSON.stringify({ status }),
     }),
 
   // ==================== PRESENCE ====================
   setPresence: (session: string, presence: string, chatId?: string) =>
-    request<any>(`/api/${session}/presence`, {
+    request<unknown>(`/api/${session}/presence`, {
       method: "POST",
       body: JSON.stringify({ presence, chatId }),
     }),
@@ -748,38 +768,38 @@ export const api = {
 
   // ==================== STATUS ====================
   postTextStatus: (session: string, text: string) =>
-    request<any>(`/api/${session}/status/text`, {
+    request<unknown>(`/api/${session}/status/text`, {
       method: "POST",
       body: JSON.stringify({ text }),
     }),
-  postImageStatus: (session: string, file: any, caption?: string) =>
-    request<any>(`/api/${session}/status/image`, {
+  postImageStatus: (session: string, file: UploadFile, caption?: string) =>
+    request<unknown>(`/api/${session}/status/image`, {
       method: "POST",
       body: JSON.stringify({ file, caption }),
     }),
-  postVideoStatus: (session: string, file: any, caption?: string) =>
-    request<any>(`/api/${session}/status/video`, {
+  postVideoStatus: (session: string, file: UploadFile, caption?: string) =>
+    request<unknown>(`/api/${session}/status/video`, {
       method: "POST",
       body: JSON.stringify({ file, caption }),
     }),
-  postVoiceStatus: (session: string, file: any) =>
-    request<any>(`/api/${session}/status/voice`, {
+  postVoiceStatus: (session: string, file: UploadFile) =>
+    request<unknown>(`/api/${session}/status/voice`, {
       method: "POST",
       body: JSON.stringify({ file }),
     }),
   deleteStatus: (session: string, messageId: string) =>
-    request<any>(`/api/${session}/status/delete`, {
+    request<unknown>(`/api/${session}/status/delete`, {
       method: "POST",
       body: JSON.stringify({ messageId }),
     }),
 
   // ==================== APPS ====================
-  getApps: () => request<any[]>("/api/apps"),
-  getApp: (id: string) => request<any>(`/api/apps/${id}`),
-  createApp: (config: any) =>
-    request<any>("/api/apps", { method: "POST", body: JSON.stringify(config) }),
-  updateApp: (id: string, config: any) =>
-    request<any>(`/api/apps/${id}`, { method: "PUT", body: JSON.stringify(config) }),
+  getApps: () => request<AppRecord[]>("/api/apps"),
+  getApp: (id: string) => request<AppRecord>(`/api/apps/${id}`),
+  createApp: (config: Record<string, unknown>) =>
+    request<AppRecord>("/api/apps", { method: "POST", body: JSON.stringify(config) }),
+  updateApp: (id: string, config: Record<string, unknown>) =>
+    request<AppRecord>(`/api/apps/${id}`, { method: "PUT", body: JSON.stringify(config) }),
   deleteApp: (id: string) =>
     request<void>(`/api/apps/${id}`, { method: "DELETE" }),
 
@@ -789,30 +809,30 @@ export const api = {
     request<string | null>(`/api/${session}/lids/${encodeURIComponent(lid)}`),
   /** Get all LID mappings */
   getLids: (session: string, limit = 200, offset = 0) =>
-    request<any[]>(`/api/${session}/lids?limit=${limit}&offset=${offset}`),
+    request<unknown[]>(`/api/${session}/lids?limit=${limit}&offset=${offset}`),
 
   // ==================== INFRASTRUCTURE ====================
   getInfraConfig: () =>
-    request<any>(`/api/infra/config`),
-  saveInfraConfig: (config: any) =>
-    request<any>(`/api/infra/config`, { method: "PUT", body: JSON.stringify(config) }),
+    request<Record<string, unknown>>(`/api/infra/config`),
+  saveInfraConfig: (config: object) =>
+    request<unknown>(`/api/infra/config`, { method: "PUT", body: JSON.stringify(config) }),
   /** Try a PostgreSQL connection with the given settings before saving. */
-  testDatabase: (database: any) =>
+  testDatabase: (database: Record<string, unknown>) =>
     request<{ ok: boolean; version?: string; message?: string }>(`/api/infra/database/test`, { method: "POST", body: JSON.stringify(database) }),
   restartServer: () =>
-    request<any>(`/api/infra/restart`, { method: "POST" }),
+    request<unknown>(`/api/infra/restart`, { method: "POST" }),
 
   // ==================== WEBHOOKS ====================
   getWebhooks: (session: string) =>
     request<Webhook[]>(`/api/sessions/${session}/webhooks`),
-  createWebhook: (session: string, config: any) =>
+  createWebhook: (session: string, config: Record<string, unknown>) =>
     request<Webhook>(`/api/sessions/${session}/webhooks`, { method: "POST", body: JSON.stringify(config) }),
-  updateWebhook: (session: string, id: string, config: any) =>
+  updateWebhook: (session: string, id: string, config: Record<string, unknown>) =>
     request<Webhook>(`/api/sessions/${session}/webhooks/${id}`, { method: "PUT", body: JSON.stringify(config) }),
   deleteWebhook: (session: string, id: string) =>
     request<void>(`/api/sessions/${session}/webhooks/${id}`, { method: "DELETE" }),
   testWebhook: (session: string, id: string) =>
-    request<any>(`/api/sessions/${session}/webhooks/${id}/test`, { method: "POST" }),
+    request<unknown>(`/api/sessions/${session}/webhooks/${id}/test`, { method: "POST" }),
 
   // ==================== SENDING POLICY ====================
   /** Anti-ban sending policy for a session: overrides + live usage counters */
@@ -847,7 +867,7 @@ export const api = {
 
   // ==================== MCP ====================
   /** Get all registered MCP tools with categories */
-  getMcpTools: () => request<{ tools: any[]; byCategory: Record<string, any[]> }>("/api/mcp/tools"),
+  getMcpTools: () => request<{ tools: unknown[]; byCategory: Record<string, unknown[]> }>("/api/mcp/tools"),
   /** Get MCP config for a session */
   getSessionMcp: (name: string) =>
     request<{ enabled: boolean; allowedTools: string[]; deniedTools: string[]; destructiveOps: boolean; hasApiKey?: boolean; canRevealKey?: boolean; apiKeyPrefix?: string | null; apiKeyCreatedAt?: string | null }>(`/api/sessions/${name}/mcp`),

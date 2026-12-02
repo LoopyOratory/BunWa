@@ -76,6 +76,7 @@ export function ProfilesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState("")
+  const [now] = useState(() => Date.now())
   const [selected, setSelected] = useState<UserProfile | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
 
@@ -91,9 +92,7 @@ export function ProfilesPage() {
     }
   }, [])
 
-  useEffect(() => {
-    void load()
-  }, [load])
+  useEffect(() => { queueMicrotask(() => void load()) }, [load])
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -133,7 +132,7 @@ export function ProfilesPage() {
             value={String(
               profiles.filter((profile) => {
                 if (!profile.lastSeenAt) return false
-                return Date.now() - new Date(profile.lastSeenAt).getTime() < 30 * 24 * 60 * 60 * 1000
+                return now - new Date(profile.lastSeenAt).getTime() < 30 * 24 * 60 * 60 * 1000
               }).length,
             )}
           />
@@ -377,7 +376,7 @@ function ProfileDetailDialog({
   }, [profile])
 
   useEffect(() => {
-    if (profile) void load()
+    if (profile) queueMicrotask(() => void load())
   }, [profile, load])
 
   if (!profile) return null

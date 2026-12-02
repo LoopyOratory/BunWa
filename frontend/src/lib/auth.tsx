@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react"
 
 interface AuthState {
@@ -48,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Network error — keep trying with stored credentials
       })
     }
-  }, [])
+  }, [isAuthenticated])
 
   const login = useCallback(async (user: string, password: string) => {
     try {

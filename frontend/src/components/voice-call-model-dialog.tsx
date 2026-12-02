@@ -62,9 +62,11 @@ export function VoiceCallModelDialog({
 
   useEffect(() => {
     if (!open) return
-    setApiKey("")
-    setFallbackApiKey("")
-    setLoading(true)
+    queueMicrotask(() => {
+      setApiKey("")
+      setFallbackApiKey("")
+      setLoading(true)
+    })
     agentApi
       .modelRole(role)
       .then((current) => setSettings(current))
@@ -76,10 +78,12 @@ export function VoiceCallModelDialog({
     if (role !== "vision" || !settings) return
     const allowed = new Set(VISION_PROVIDERS.map((provider) => provider.value))
     if (!allowed.has(settings.provider) || !allowed.has(settings.fallbackProvider)) {
-      setSettings({
-        ...settings,
-        provider: allowed.has(settings.provider) ? settings.provider : "openai-compatible",
-        fallbackProvider: allowed.has(settings.fallbackProvider) ? settings.fallbackProvider : "openai-compatible",
+      queueMicrotask(() => {
+        setSettings({
+          ...settings,
+          provider: allowed.has(settings.provider) ? settings.provider : "openai-compatible",
+          fallbackProvider: allowed.has(settings.fallbackProvider) ? settings.fallbackProvider : "openai-compatible",
+        })
       })
     }
   }, [role, settings])

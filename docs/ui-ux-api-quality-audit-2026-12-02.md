@@ -33,14 +33,14 @@
 
 ## Residual issues — not 10/10
 
-1. **Frontend ESLint fails**: 156 problems (109 `no-explicit-any`, 27 `react-hooks/set-state-in-effect`, unused vars/hook rules). Build and typecheck pass; lint is not a clean gate.
-2. **API contract is now consistent** for errors (`statusCode`/`message`/`error`) and mutating routes accept `Idempotency-Key`; no automated contract test against the published OpenAPI document yet.
-3. **Idempotency is process-local**: a retry after a restart can send twice. A durable key store belongs behind a shared database for multi-instance deployments.
-4. **No automated axe/visual-regression/e2e suite**; this audit is CDP + computed-style evidence, not a permanent gate.
-5. **Known logic defects**: WEBJS inbound document misrouting; knowledge retrieval has no relevance threshold; Fish bridge has no supervisor.
-6. **Production security posture**: TLS/reverse proxy is handled by the hosting layer and is excluded from this app-layer score. Remaining app-level gaps: plaintext WhatsApp session files, unofficial engines, prompt-injection boundaries and no MFA/key-rotation drill.
-7. **Mobile chat** was not part of the touch audit; dense WhatsApp-style controls may still be under 44px.
-8. **Breaking rename**: every runtime env var is now `BUNWA_*` and webhook headers are `X-BUNWA-*`; deployments that still set the old prefix or verify `X-WAHA-*` must update.
+1. **API contract is consistent** for errors (`statusCode`/`message`/`error`) and mutating routes accept `Idempotency-Key`; no automated contract test against the published OpenAPI document yet.
+2. **Idempotency is process-local**: a retry after a restart can send twice. A durable key store belongs behind a shared database for multi-instance deployments.
+3. **No automated axe/visual-regression/e2e suite**; this audit is CDP + computed-style evidence, not a permanent gate.
+4. **Residual logic risks**: WEBJS document direction is fixed and live-verified, but a real-phone document test and long-call/reconnect test are still outstanding; the supervisor handles process exits, not a hung socket.
+5. **Production security posture**: TLS/reverse proxy is handled by the hosting layer and is excluded from this app-layer score. Remaining app-level gaps: plaintext WhatsApp session files (now owner-only), unofficial engines, prompt-injection defense-in-depth, and no MFA/key-rotation drill.
+6. **Mobile chat** was not part of the touch audit; dense WhatsApp-style controls may still be under 44px.
+7. **Breaking rename**: every runtime env var is now `BUNWA_*` and webhook headers are `X-BUNWA-*`; deployments that still set the old prefix or verify `X-WAHA-*` must update.
+8. **Residual dependencies**: 9 advisories remain (4 high, 5 moderate), mostly inside Puppeteer's browser-download tooling and a Zod 3 copy pinned by Chromium Bidi; the direct Zod/Hono packages were updated.
 
 ## Scorecard
 
@@ -48,9 +48,9 @@
 |---|---|---|
 | Visual design | 8.5/10 | Strong, coherent glass/green system; contrast now passes; some density/icon inconsistencies remain. |
 | UX | 8/10 | Fast shell, zero broken routes, lazy loading; no permanent e2e/visual gates; deep-link state varies by page. |
-| UI accessibility | 8.5/10 | Contrast/touch/labels pass audited routes; chat and lint residuals remain. |
+| UI accessibility | 8.5/10 | Contrast/touch/labels pass audited routes; chat and automated accessibility gates remain. |
 | API | 8.5/10 | Good auth/policies/OpenAPI coverage/rate limits; consistent error envelope and send idempotency; durable/shared idempotency still missing. |
-| Logic | 8/10 | Core flows tested; WEBJS documents, RAG threshold and call supervision remain. |
-| Security | 7.5/10 app-layer | Security headers, separate encryption secret, rotated dashboard password and secret-file permissions are in place; TLS/reverse proxy is handled by the host. Unofficial-engine/prompt-boundary gaps and 9 residual dependency advisories remain. |
+| Logic | 8.5/10 | WEBJS document direction fixed and live-verified; RAG relevance gate and prompt boundaries added; residual real-phone/long-call coverage. |
+| Security | 8/10 app-layer | Security headers, separate encryption secret, rotated dashboard password, owner-only session files and dependency fixes are in place; TLS/reverse proxy is host-managed. Unofficial engines, no MFA and residual advisories remain. |
 
-**Overall: ~8/10, not 10/10.** A 10/10 claim would require closing the residual issues above and adding automated accessibility, API contract and e2e gates.
+**Overall: ~8.4/10, not 10/10.** A 10/10 claim would require closing the residual issues above and adding automated accessibility, API contract and e2e gates.

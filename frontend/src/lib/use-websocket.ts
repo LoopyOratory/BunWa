@@ -1,10 +1,10 @@
 import { useEffect, useRef, useCallback, useState } from "react"
 import { getApiAuthHeaders } from "./api"
 
-interface UseWebSocketOptions {
+interface UseWebSocketOptions<T = unknown> {
   session?: string
   events?: string
-  onMessage?: (data: any) => void
+  onMessage?: (data: T) => void
 }
 
 const RECONNECT_DELAY_MS = 3000
@@ -29,12 +29,14 @@ async function fetchWsTicket(): Promise<string | null> {
   }
 }
 
-export function useWebSocket({ session = "*", events = "*", onMessage }: UseWebSocketOptions) {
+export function useWebSocket<T = unknown>({ session = "*", events = "*", onMessage }: UseWebSocketOptions<T>) {
   const wsRef = useRef<WebSocket | null>(null)
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [connected, setConnected] = useState(false)
-  const onMessageRef = useRef(onMessage)
-  onMessageRef.current = onMessage
+  const onMessageRef = useRef<((data: T) => void) | undefined>(undefined)
+  useEffect(() => {
+    onMessageRef.current = onMessage
+  }, [onMessage])
 
   // Connecting depends only on the primitive session/events strings, so a
   // re-render of the consumer never tears the socket down.

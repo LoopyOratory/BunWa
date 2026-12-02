@@ -21,8 +21,36 @@ import {
 } from "@/components/ui/select"
 import { toast } from "sonner"
 import { api, type Session, type SendingPolicyOverrides, type SendingPolicyState } from "@/lib/api"
+import { errorMessage } from "@/lib/errors"
 import { EmptyState, ErrorState, Skeleton } from "@/components/primitives"
 import { Plus, Trash2, X, ChevronDown, ChevronRight, Check, MessageCircle, Search, Webhook, RefreshCw, KeyRound, Eye } from "lucide-react"
+
+interface McpTool {
+  name: string
+  description?: string
+  category?: string
+  tier?: string
+  destructive?: boolean
+}
+
+interface McpConnection {
+  stdio?: unknown
+  http?: unknown
+}
+
+interface SessionSettingsConfig extends Record<string, unknown> {
+  webhooks?: WebhookConfig[]
+  proxy?: { server?: string; username?: string; password?: string }
+  noweb?: { store?: { enabled?: boolean; fullSync?: boolean }; markOnline?: boolean }
+  engine?: string
+  webjs?: { authTimeout?: number }
+  client?: { deviceName?: string; browserName?: string }
+  ignore?: { status?: boolean; groups?: boolean; channels?: boolean; broadcast?: boolean; dm?: boolean }
+  debug?: { mode?: boolean }
+  autoStart?: boolean
+  metadata?: Record<string, unknown>
+  mcp?: { enabled?: boolean; destructiveOps?: boolean; deniedTools?: string[]; allowedTools?: string[]; apiKeyHash?: string }
+}
 
 const WEBHOOK_EVENTS = [
   { value: "*", label: "All events" },
@@ -249,7 +277,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
   // Each opening starts on the tab the caller asked for (the dashboard's
   // "Limits" and "Webhooks" actions jump straight to theirs).
   useEffect(() => {
-    if (open) setActiveTab(initialTab ?? "webhooks")
+    if (open) queueMicrotask(() => setActiveTab(initialTab ?? "webhooks"))
   }, [open, initialTab])
 
   const [webhooks, setWebhooks] = useState<WebhookConfig[]>([])
@@ -278,7 +306,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
   const [mcpDeniedTools, setMcpDeniedTools] = useState<string[]>([])
   // Set over the API only (no control here); kept so a dashboard save never widens access.
   const mcpAllowedTools = useRef<string[]>([])
-  const [mcpTools, setMcpTools] = useState<{ tools: any[]; byCategory: Record<string, any[]> } | null>(null)
+  const [mcpTools, setMcpTools] = useState<{ tools: McpTool[]; byCategory: Record<string, McpTool[]> } | null>(null)
   const [mcpLoading, setMcpLoading] = useState(false)
   const [mcpLoadError, setMcpLoadError] = useState(false)
   const [mcpReload, setMcpReload] = useState(0)
@@ -286,7 +314,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
   const [mcpExpandedCategories, setMcpExpandedCategories] = useState<Record<string, boolean>>({})
   const [mcpShowManual, setMcpShowManual] = useState(false)
   const [mcpKey, setMcpKey] = useState<string | null>(null)
-  const [mcpConnection, setMcpConnection] = useState<any>(null)
+  const [mcpConnection, setMcpConnection] = useState<McpConnection | null>(null)
   const [mcpKeyRevealed, setMcpKeyRevealed] = useState(false)
   const [mcpKeyExists, setMcpKeyExists] = useState(false)
   const [mcpKeyPrefix, setMcpKeyPrefix] = useState<string | null>(null)
@@ -333,9 +361,10 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
   const [policyEnabledMode, setPolicyEnabledMode] = useState<"inherit" | "on" | "off">("inherit")
 
   useEffect(() => {
-    if (session?.config) {
-      const c = session.config as any
-      setWebhooks(c.webhooks?.map((w: any) => ({
+    queueMicrotask(() => {
+      if (session?.config) {
+        const c = session.config as SessionSettingsConfig
+      setWebhooks((c.webhooks ?? []).map((w) => ({
         id: w.id, enabled: w.enabled !== false, method: w.method || "POST", url: w.url || "", events: w.events || [],
         hmac: w.hmac, retries: w.retries, customHeaders: w.customHeaders || [],
         filters: w.filters,
@@ -365,26 +394,37 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
         setMcpDeniedTools(c.mcp.deniedTools ?? [])
       }
       mcpAllowedTools.current = c?.mcp?.allowedTools ?? []
-    }
+      }
+    })
   }, [session])
 
   // Load Chatwoot app config for this session
   useEffect(() => {
     if (!open || !session) return
-    setChatwootLoaded(false)
-    setChatwootError(false)
+    queueMicrotask(() => {
+      setChatwootLoaded(false)
+      setChatwootError(false)
+    })
     api.getApps().then((apps) => {
-      const chatwoot = apps.find((a: any) => a.app === "chatwoot" && a.session === session.name)
+      const chatwoot = apps.find((a) => a.app === "chatwoot" && a.session === session.name)
       if (chatwoot) {
+        const appConfig = (chatwoot.config ?? {}) as {
+          url?: string
+          accountId?: number
+          accountToken?: string
+          inboxId?: number
+          inboxIdentifier?: string
+          locale?: string
+        }
         setChatwootAppId(chatwoot.id)
         setChatwootEnabled(chatwoot.enabled)
         setChatwootConfig({
-          url: chatwoot.config?.url || "",
-          accountId: chatwoot.config?.accountId || 1,
-          accountToken: chatwoot.config?.accountToken || "",
-          inboxId: chatwoot.config?.inboxId || 1,
-          inboxIdentifier: chatwoot.config?.inboxIdentifier || "",
-          locale: chatwoot.config?.locale || "en-US",
+          url: appConfig.url || "",
+          accountId: appConfig.accountId || 1,
+          accountToken: appConfig.accountToken || "",
+          inboxId: appConfig.inboxId || 1,
+          inboxIdentifier: appConfig.inboxIdentifier || "",
+          locale: appConfig.locale || "en-US",
         })
       } else {
         setChatwootAppId(null)
@@ -396,13 +436,15 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
   // Load MCP tools list + session config
   useEffect(() => {
     if (!open || !session) return
-    setMcpLoading(true)
-    setMcpLoadError(false)
+    queueMicrotask(() => {
+      setMcpLoading(true)
+      setMcpLoadError(false)
+    })
     Promise.all([
       api.getMcpTools(),
       api.getSessionMcp(session.name),
     ]).then(([tools, config]) => {
-      setMcpTools(tools)
+      setMcpTools(tools as { tools: McpTool[]; byCategory: Record<string, McpTool[]> })
       setMcpEnabled(config.enabled)
       setMcpDestructiveOps(config.destructiveOps)
       setMcpDeniedTools(config.deniedTools || [])
@@ -438,8 +480,10 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
   // Load the sending policy (overrides + live usage) for this session
   useEffect(() => {
     if (!open || !session) return
-    setPolicyLoading(true)
-    setPolicyLoadError(false)
+    queueMicrotask(() => {
+      setPolicyLoading(true)
+      setPolicyLoadError(false)
+    })
     api.getSendingPolicy(session.name).then((policy) => {
       setPolicyState(policy)
       const o = policy.overrides || {}
@@ -461,10 +505,12 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
   // Clear revealed keys when dialog closes
   useEffect(() => {
     if (!open) {
-      setMcpKeyRevealed(false)
-      setMcpKey(null)
-      setMcpConnection(null)
-      setRestKeyVisible(null)
+      queueMicrotask(() => {
+        setMcpKeyRevealed(false)
+        setMcpKey(null)
+        setMcpConnection(null)
+        setRestKeyVisible(null)
+      })
     }
   }, [open])
 
@@ -510,8 +556,8 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
     setPolicySaving(true)
     try {
       await savePolicy(true)
-    } catch (e: any) {
-      toast.error(e.message || "Failed to save sending limits")
+    } catch (e) {
+      toast.error(errorMessage(e) || "Failed to save sending limits")
     } finally {
       setPolicySaving(false)
     }
@@ -529,8 +575,8 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
       setPolicyQuietValue("")
       setPolicyEnabledMode("inherit")
       toast.success("Sending limits reset to deployment defaults")
-    } catch (e: any) {
-      toast.error(e.message || "Failed to reset sending limits")
+    } catch (e) {
+      toast.error(errorMessage(e) || "Failed to reset sending limits")
     } finally {
       setPolicySaving(false)
     }
@@ -600,7 +646,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
       // Start from the stored config so settings this dialog has no control for
       // (an API-set MCP allowlist, other engine options) survive a save.
       // The server keeps the key hashes itself.
-      const config: Record<string, any> = { ...(session.config ?? {}) }
+      const config = { ...(session.config ?? {}) } as SessionSettingsConfig
       delete config.restApiKeys
       delete config.webhooks
       delete config.proxy
@@ -638,8 +684,9 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
       config.debug = { mode: debugMode }
       config.autoStart = autoStart
       if (metadata.length > 0) {
-        config.metadata = {}
-        metadata.forEach(m => { if (m.key) config.metadata[m.key] = m.value })
+        const nextMetadata: Record<string, string> = {}
+        metadata.forEach(m => { if (m.key) nextMetadata[m.key] = m.value })
+        config.metadata = nextMetadata
       }
       // MCP config
       const storedMcp = { ...config.mcp }
@@ -660,15 +707,15 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
       // Save Chatwoot separately — failure shouldn't block or look like a settings failure
       try {
         await saveChatwootIntegration()
-      } catch (e: any) {
-        toast.warning("Session saved, but Chatwoot integration failed: " + (e.message || "unknown error"))
+      } catch (e) {
+        toast.warning("Session saved, but Chatwoot integration failed: " + (errorMessage(e) || "unknown error"))
       }
 
       toast.success("Settings saved")
       onSaved()
       onOpenChange(false)
-    } catch (e: any) {
-      toast.error(e.message || "Failed to save settings")
+    } catch (e) {
+      toast.error(errorMessage(e) || "Failed to save settings")
     } finally {
       setLoading(false)
     }
@@ -690,14 +737,14 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
           config: chatwootConfig,
         })
       }
-    } catch (e: any) {
-      throw new Error("Chatwoot: " + (e.message || "save failed"))
+    } catch (e) {
+      throw new Error("Chatwoot: " + (errorMessage(e) || "save failed"), { cause: e })
     }
   }
 
   const addWebhook = () => setWebhooks([...webhooks, { enabled: true, method: "POST", url: "", events: ["message"], customHeaders: [], filters: { conditions: [] } }])
   const removeWebhook = (i: number) => setWebhooks(webhooks.filter((_, idx) => idx !== i))
-  const updateWebhook = (i: number, field: string, value: any) => { const u = [...webhooks]; u[i] = { ...u[i], [field]: value }; setWebhooks(u) }
+  const updateWebhook = (i: number, field: string, value: unknown) => { const u = [...webhooks]; u[i] = { ...u[i], [field]: value }; setWebhooks(u) }
   const addHeader = (wi: number) => { const u = [...webhooks]; u[wi].customHeaders = [...(u[wi].customHeaders || []), { name: "", value: "" }]; setWebhooks(u) }
   const removeHeader = (wi: number, hi: number) => { const u = [...webhooks]; u[wi].customHeaders = (u[wi].customHeaders || []).filter((_, i) => i !== hi); setWebhooks(u) }
   const updateHeader = (wi: number, hi: number, field: string, val: string) => { const u = [...webhooks]; u[wi].customHeaders = [...(u[wi].customHeaders || [])]; u[wi].customHeaders[hi] = { ...u[wi].customHeaders[hi], [field]: val }; setWebhooks(u) }
@@ -817,8 +864,8 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                             try {
                               await api.testWebhook(session.name, webhook.id!)
                               toast.success("Test webhook sent")
-                            } catch (e: any) {
-                              toast.error("Test failed: " + (e.message || "unknown"))
+                            } catch (e) {
+                              toast.error("Test failed: " + (errorMessage(e) || "unknown"))
                             }
                           }} className="h-7 px-2">
                             Test
@@ -1408,13 +1455,13 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                             {Object.entries(mcpTools.byCategory).map(([category, allTools]) => {
                               const q = mcpToolSearch.trim().toLowerCase()
                               const tools = q
-                                ? allTools.filter((t: any) => t.name.toLowerCase().includes(q))
+                                ? allTools.filter((t: McpTool) => t.name.toLowerCase().includes(q))
                                 : allTools
                               if (tools.length === 0) return null
                               // Auto-expand while searching; otherwise honor per-category state (collapsed by default)
                               const expanded = q ? true : (mcpExpandedCategories[category] ?? false)
-                              const enabledCount = allTools.filter((t: any) => !mcpDeniedTools.includes(t.name)).length
-                              const allDenied = allTools.every((t: any) => mcpDeniedTools.includes(t.name))
+                              const enabledCount = allTools.filter((t: McpTool) => !mcpDeniedTools.includes(t.name)).length
+                              const allDenied = allTools.every((t: McpTool) => mcpDeniedTools.includes(t.name))
                               return (
                                 <div key={category} className="rounded-md border">
                                   <div className="flex items-center gap-2 px-2.5 py-2">
@@ -1437,7 +1484,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                                       type="button"
                                       className="text-xs text-muted-foreground hover:text-foreground underline shrink-0"
                                       onClick={() => {
-                                        const allInCategory = allTools.map((t: any) => t.name)
+                                        const allInCategory = allTools.map((t: McpTool) => t.name)
                                         if (allDenied) {
                                           setMcpDeniedTools(mcpDeniedTools.filter(n => !allInCategory.includes(n)))
                                         } else {
@@ -1450,7 +1497,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                                   </div>
                                   {expanded && (
                                     <div className="border-t p-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1">
-                                      {tools.map((tool: any) => {
+                                      {tools.map((tool: McpTool) => {
                                         const denied = mcpDeniedTools.includes(tool.name)
                                         return (
                                           <div
@@ -1535,8 +1582,8 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                           setMcpKeyRevealable(true)
                           setMcpKeyRevealed(true)
                           setMcpKeyExists(true)
-                        } catch (e: any) {
-                          toast.error(e.message || "Failed to generate MCP key")
+                        } catch (e) {
+                          toast.error(errorMessage(e) || "Failed to generate MCP key")
                         }
                       }}
                     >
@@ -1565,8 +1612,8 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                               },
                             })
                             setMcpKeyRevealed(true)
-                          } catch (e: any) {
-                            toast.error(e.message || "Could not reveal the MCP key")
+                          } catch (e) {
+                            toast.error(errorMessage(e) || "Could not reveal the MCP key")
                           } finally {
                             setMcpRevealing(false)
                           }

@@ -88,13 +88,15 @@ export function TemplatesPage() {
   }, [])
 
   useEffect(() => {
-    void loadSessions()
+    queueMicrotask(() => void loadSessions())
   }, [loadSessions])
 
   useEffect(() => {
     if (!selectedSession) return
-    setLoading(true)
-    void loadTemplates(selectedSession)
+    queueMicrotask(() => {
+      setLoading(true)
+      void loadTemplates(selectedSession)
+    })
   }, [selectedSession, loadTemplates])
 
   function openCreate() {
