@@ -65,8 +65,8 @@ function NavGroup({
 }) {
   const reduce = useReducedMotion()
   return (
-    <SidebarGroup className="px-2 py-1">
-      <SidebarGroupLabel className="px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/50">
+    <SidebarGroup className="px-2 py-1 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:py-0.5">
+      <SidebarGroupLabel className="px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden">
         {label}
       </SidebarGroupLabel>
       <SidebarGroupContent>
@@ -81,7 +81,7 @@ function NavGroup({
                   onClick={() => onNavigate(item.path)}
                   tooltip={item.label}
                   className={cn(
-                    "h-9 rounded-2xl px-3 text-sm text-sidebar-foreground/80 transition-[background-color,box-shadow,color] hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
+                    "h-9 rounded-2xl px-3 text-sm text-sidebar-foreground/80 transition-[background-color,box-shadow,color] hover:bg-sidebar-accent/70 hover:text-sidebar-foreground group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2",
                     active && "bg-primary/12 text-primary-foreground shadow-[inset_0_0_0_1px_var(--primary)/22] dark:bg-primary/20",
                   )}
                 >
@@ -95,7 +95,7 @@ function NavGroup({
                     />
                   )}
                   <item.icon className="relative z-10" strokeWidth={active ? 2.1 : 1.75} />
-                  <span className="relative z-10">{item.label}</span>
+                  <span className="relative z-10 group-data-[collapsible=icon]:hidden">{item.label}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             )
@@ -116,12 +116,12 @@ export function AppSidebar() {
 
   return (
     <Sidebar variant="floating" collapsible="icon" className="p-2">
-      <SidebarHeader className="border-b border-sidebar-border/60 px-4 py-3.5">
-        <div className="sidebar-logo flex items-center gap-3">
+      <SidebarHeader className="border-b border-sidebar-border/60 px-4 py-3.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <div className="sidebar-logo flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
           <img
             src="/logo.jpg"
             alt="BunWa"
-            className="size-9 shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-primary/20"
+            className="size-9 max-w-none shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-primary/20"
           />
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
             <span className="font-heading text-lg font-semibold leading-tight tracking-tight">
@@ -134,34 +134,34 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="gap-1 px-2 py-2">
+      <SidebarContent className="gap-1 px-2 py-2 group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:px-0">
         <NavGroup label="Overview" items={overviewItems} currentPath={currentPath} onNavigate={navigate} />
         <NavGroup label="Messaging" items={messagingItems} currentPath={currentPath} onNavigate={navigate} />
         <NavGroup label="Operations" items={operationsItems} currentPath={currentPath} onNavigate={navigate} />
         <NavGroup label="Tools" items={secondaryItems} currentPath={currentPath} onNavigate={navigate} />
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border/60 px-2 py-2">
+      <SidebarFooter className="border-t border-sidebar-border/60 px-2 py-2 group-data-[collapsible=icon]:px-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={() => setTheme(isDark ? "light" : "dark")}
               tooltip={isDark ? "Switch to light mode" : "Switch to dark mode"}
-              className="h-9 rounded-2xl px-3 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent/70"
+              className="h-9 rounded-2xl px-3 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent/70 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2"
             >
               {isDark ? (
                 <Sun key="sun" className="theme-icon" strokeWidth={1.75} />
               ) : (
                 <Moon key="moon" className="theme-icon" strokeWidth={1.75} />
               )}
-              <span>{isDark ? "Light mode" : "Dark mode"}</span>
+              <span className="group-data-[collapsible=icon]:hidden">{isDark ? "Light mode" : "Dark mode"}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={logout}
               tooltip="Sign out"
-              className="h-9 rounded-2xl px-3 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent/70"
+              className="h-9 rounded-2xl px-3 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent/70 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2"
             >
               <LogOut strokeWidth={1.75} />
               <div className="flex min-w-0 flex-col text-left group-data-[collapsible=icon]:hidden">
