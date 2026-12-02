@@ -112,6 +112,37 @@ export interface ErrorReport {
 
 export type DashboardRange = "1h" | "24h" | "7d" | "30d"
 
+export interface SessionResourceUsage {
+  name: string
+  engine: string
+  status: string
+  processes: number
+  rssBytes: number
+  cpuPercent: number
+  diskBytes: number
+  inProcess: boolean
+}
+
+export interface ResourceSnapshot {
+  generatedAt: string
+  process: {
+    pid: number
+    uptimeSeconds: number
+    rssBytes: number
+    heapUsedBytes: number
+    heapTotalBytes: number
+    cpuPercent: number
+  }
+  system: {
+    cpuCount: number
+    load: { one: number; five: number; fifteen: number }
+    memory: { totalBytes: number; usedBytes: number; availableBytes: number }
+    swap: { totalBytes: number; usedBytes: number }
+    disk: { path: string; totalBytes: number; usedBytes: number; availableBytes: number } | null
+  }
+  sessions: SessionResourceUsage[]
+}
+
 export interface DashboardCounts {
   sent: number
   failed: number
@@ -485,6 +516,7 @@ export const api = {
     if (session) q.set("session", session)
     return request<DashboardSummary>(`/api/dashboard/summary?${q.toString()}`)
   },
+  getDashboardResources: () => request<ResourceSnapshot>("/api/dashboard/resources"),
   getAnalytics: (range: DashboardRange, session?: string) => {
     const q = new URLSearchParams({ range })
     if (session) q.set("session", session)

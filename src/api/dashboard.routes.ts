@@ -16,10 +16,12 @@ import {
   type DashboardSessionInput,
 } from '../core/dashboard/dashboard-summary';
 import type { AuditErrorKind } from '../core/audit/audit.service';
+import { ResourceMonitor } from '../core/monitoring/resource-monitor';
 import { VERSION } from '../version';
 
 const HOUR_MS = 60 * 60_000;
 const ERROR_KINDS: readonly AuditErrorKind[] = ['send', 'refused', 'webhook', 'mcp', 'session', 'auth'];
+const resourceMonitor = new ResourceMonitor();
 
 /**
  * `GET /api/dashboard/summary?range=1h|24h|7d|30d&session=<name>`
@@ -100,6 +102,26 @@ export function createDashboardRouter(): Hono {
       }),
     });
     return c.json(summary);
+  });
+
+  /**
+   * `GET /api/dashboard/resources`
+   *
+   * Host, process and per-session resource usage. Per-session RAM/CPU comes
+   * from the Chrome processes that own each WEBJS profile; BUNWEB sessions
+   * run inside the Bun process and are reported as in-process.
+   */
+  router.get('/dashboard/resources', policiesMiddleware(CanServer(Action.Read)), async (c) => {
+    const manager = container.resolve(SessionManager);
+    const listed = await manager.getSessions(true);
+    const snapshot = await resourceMonitor.snapshot(
+      listed.map((info) => ({
+        name: info.name,
+        status: String(info.status),
+        config: { engine: String((info.config as any)?.engine || VERSION.engine) },
+      })),
+    );
+    return c.json(snapshot);
   });
 
   /**

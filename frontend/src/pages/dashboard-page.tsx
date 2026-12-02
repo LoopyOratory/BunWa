@@ -17,6 +17,7 @@ import { AttentionList } from "@/components/dashboard/attention-list"
 import { SessionCard, type SessionAction } from "@/components/dashboard/session-card"
 import { sessionSeverity } from "@/lib/session-severity"
 import { ActivityPanels } from "@/components/dashboard/activity-panels"
+import { ResourceMonitor } from "@/components/dashboard/resource-monitor"
 import { useDashboardSummary } from "@/hooks/use-dashboard-summary"
 import { api, type AttentionItem, type DashboardRange, type Session } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -269,6 +270,8 @@ export function DashboardPage() {
                 </div>
               )}
             </section>
+
+            <ResourceMonitor sessions={summary.sessions} range={summary.range.key} />
 
             <section className="space-y-3">
               <SectionHeading title="Activity" description={`Last ${summary.range.key}, all sessions`} />
