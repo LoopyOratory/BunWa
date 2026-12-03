@@ -64,9 +64,12 @@ ENV HOME=/tmp
 # a configured cache path is unwritable.
 ENV WWEBJS_CACHE_DIR=/tmp/wwebjs-cache
 
+# Start Xvfb from the entrypoint, not only from CMD. 1Panel can preserve an old
+# container Command that starts Bun directly; the wrapper keeps headful Chrome
+# working in that case too.
+COPY --chown=root:root --chmod=0755 scripts/docker-entrypoint-chrome.sh /usr/local/bin/bunwa-chrome-entrypoint.sh
+
 USER bunwa
 
-# xvfb-run provides the display a headful Chrome needs. WEBJS calls also need
-# host audio routing (PulseAudio/virtual sinks); this image prepares Chrome and
-# the display, not the audio graph.
-CMD ["xvfb-run", "-a", "--server-args=-screen 0 1440x900x24", "bun", "run", "--no-orphans", "src/main.ts"]
+ENTRYPOINT ["/usr/local/bin/bunwa-chrome-entrypoint.sh"]
+CMD ["bun", "run", "--no-orphans", "src/main.ts"]
