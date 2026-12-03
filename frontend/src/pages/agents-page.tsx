@@ -67,11 +67,11 @@ import {
   type KnowledgeSource,
   type McpToolInfo,
   type ModelProbeResult,
-  type ModelProviderType,
   type ModelRoleSettings,
   type ParsedSkillDraft,
 } from "@/lib/agents-api"
 import { api } from "@/lib/api"
+import { PROVIDER_PRESETS, presetById, presetIdForUrl, type ProviderPreset } from "@/lib/provider-presets"
 
 type DraftSkill = { name: string; description: string; instructions: string; enabled: boolean }
 type DraftKnowledge = { name: string; kind: "text" | "file"; content: string; file?: File }
@@ -251,6 +251,8 @@ function ModelSettingsDialog({
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [results, setResults] = useState<ModelProbeResult[]>([])
+  const [primaryPreset, setPrimaryPreset] = useState<string>("openai")
+  const [fallbackPreset, setFallbackPreset] = useState<string>("custom")
 
   useEffect(() => {
     if (!open) return
@@ -262,7 +264,15 @@ function ModelSettingsDialog({
     })
     agentApi
       .modelRole("chat")
-      .then((current) => setSettings(current))
+      .then((current) => {
+        setSettings(current)
+        setPrimaryPreset(presetIdForUrl(current.baseUrl, current.provider))
+        setFallbackPreset(
+          current.fallbackModel || current.fallbackBaseUrl
+            ? presetIdForUrl(current.fallbackBaseUrl, current.fallbackProvider)
+            : "custom",
+        )
+      })
       .catch(() => toast.error("Could not load model settings"))
       .finally(() => setLoading(false))
   }, [open])
@@ -317,15 +327,43 @@ function ModelSettingsDialog({
     }
   }
 
-  const providerButton = (value: ModelProviderType, current: ModelProviderType | undefined, onPick: (value: ModelProviderType) => void, label: string) => (
-    <Button
-      type="button"
-      variant={current === value ? "default" : "outline"}
-      size="sm"
-      onClick={() => onPick(value)}
-    >
-      {label}
-    </Button>
+  const applyPreset = (preset: ProviderPreset, target: "primary" | "fallback") => {
+    if (!settings) return
+    if (target === "primary") {
+      setPrimaryPreset(preset.id)
+      setSettings({
+        ...settings,
+        provider: preset.provider,
+        baseUrl: preset.baseUrl || settings.baseUrl,
+        model: preset.model || settings.model,
+      })
+      return
+    }
+    setFallbackPreset(preset.id)
+    setSettings({
+      ...settings,
+      fallbackProvider: preset.provider,
+      fallbackBaseUrl: preset.baseUrl || settings.fallbackBaseUrl,
+      fallbackModel: preset.model || settings.fallbackModel,
+    })
+  }
+
+  const presetSelect = (value: string, onPick: (preset: ProviderPreset) => void, id: string) => (
+    <Select value={value} onValueChange={(next) => {
+      const preset = presetById(next)
+      if (preset) onPick(preset)
+    }}>
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue placeholder="Choose a provider" />
+      </SelectTrigger>
+      <SelectContent>
+        {PROVIDER_PRESETS.map((preset) => (
+          <SelectItem key={preset.id} value={preset.id}>
+            {preset.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 
   return (
@@ -349,10 +387,15 @@ function ModelSettingsDialog({
         ) : (
           <div className="space-y-5">
             <section className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Primary model</p>
-              <div className="flex flex-wrap gap-2">
-                {providerButton("openai-compatible", settings.provider, (provider) => setSettings({ ...settings, provider }), "OpenAI-compatible")}
-                {providerButton("anthropic", settings.provider, (provider) => setSettings({ ...settings, provider }), "Anthropic")}
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Primary model</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="model-preset">Provider</Label>
+                {presetSelect(primaryPreset, (preset) => applyPreset(preset, "primary"), "model-preset")}
+                <p className="text-xs text-muted-foreground">
+                  Picks a starting point. Every field below stays editable.
+                </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -390,9 +433,12 @@ function ModelSettingsDialog({
 
             <section className="space-y-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fallback model</p>
-              <div className="flex flex-wrap gap-2">
-                {providerButton("openai-compatible", settings.fallbackProvider, (provider) => setSettings({ ...settings, fallbackProvider: provider }), "OpenAI-compatible")}
-                {providerButton("anthropic", settings.fallbackProvider, (provider) => setSettings({ ...settings, fallbackProvider: provider }), "Anthropic")}
+              <div className="space-y-2">
+                <Label htmlFor="fallback-preset">Provider</Label>
+                {presetSelect(fallbackPreset, (preset) => applyPreset(preset, "fallback"), "fallback-preset")}
+                <p className="text-xs text-muted-foreground">
+                  Optional. Clear the fallback model and save if you do not want a fallback.
+                </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
