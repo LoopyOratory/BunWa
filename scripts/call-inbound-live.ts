@@ -75,6 +75,26 @@ function startRuntime(script: string) {
   });
 }
 
+/**
+ * The Fish agent id is a provider-side setting, not a model name. Read it from
+ * the call model role first so the dashboard controls which hosted agent
+ * answers; fall back to FISH_AGENT_ID for existing deployments.
+ */
+async function configuredFishAgentId(): Promise<string> {
+  if (!env.apiKey) return env.fishAgentId;
+  try {
+    const response = await fetch(`${env.bunwaUrl}/api/agents/models/roles/call`, {
+      headers: { 'X-Api-Key': env.apiKey },
+    });
+    if (!response.ok) return env.fishAgentId;
+    const body = (await response.json()) as { settings?: { agentId?: unknown } };
+    const value = body?.settings?.agentId;
+    return typeof value === 'string' && value.trim() ? value.trim() : env.fishAgentId;
+  } catch {
+    return env.fishAgentId;
+  }
+}
+
 async function activeCall(): Promise<any | null> {
   try {
     const { call } = await api('/calls/active');
@@ -110,6 +130,9 @@ async function main(): Promise<void> {
 
   // Start the configured call agent against the accepted call.
   const runtime = callRuntimeScript(env.provider);
+  if (runtime.provider === 'fish') {
+    env.fishAgentId = await configuredFishAgentId();
+  }
   console.log(`starting ${runtime.label} call agent`);
   const primary = startRuntime(runtime.script);
   let code = await primary.exited;

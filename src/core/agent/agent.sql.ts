@@ -204,6 +204,7 @@ function rowToModelRoleSettings(row: any): ModelRoleSettings {
     role: row.role,
     provider: row.provider ?? 'openai-compatible',
     baseUrl: row.base_url ?? '',
+    agentId: row.agent_id ?? '',
     hasApiKey: typeof row.api_key === 'string' && row.api_key.length > 0,
     model: row.model ?? '',
     fallbackProvider: row.fallback_provider ?? 'openai-compatible',
@@ -467,6 +468,7 @@ const SCHEMA: string[] = [
     role TEXT PRIMARY KEY,
     provider TEXT NOT NULL DEFAULT 'openai-compatible',
     base_url TEXT NOT NULL DEFAULT '',
+    agent_id TEXT NOT NULL DEFAULT '',
     api_key TEXT,
     model TEXT NOT NULL DEFAULT '',
     fallback_provider TEXT NOT NULL DEFAULT 'openai-compatible',
@@ -731,6 +733,13 @@ export class SqlAgentStore implements AgentStore {
         );
       }
     }
+    // Older databases were created before model roles stored provider-side
+    // agent ids (Fish Audio, ElevenLabs).
+    if (!(await this.columnExists('bunwa_model_role_settings', 'agent_id'))) {
+      await this.client.execute(
+        "ALTER TABLE bunwa_model_role_settings ADD COLUMN agent_id TEXT NOT NULL DEFAULT ''",
+      );
+    }
     // Older databases were created before agents had a fallback model.
     if (!(await this.columnExists('bunwa_agents', 'fallback_model'))) {
       await this.client.execute('ALTER TABLE bunwa_agents ADD COLUMN fallback_model TEXT');
@@ -972,6 +981,7 @@ export class SqlAgentStore implements AgentStore {
       role,
       provider: 'openai-compatible',
       baseUrl: '',
+      agentId: '',
       hasApiKey: false,
       model: '',
       fallbackProvider: 'openai-compatible',
@@ -981,9 +991,9 @@ export class SqlAgentStore implements AgentStore {
       updatedAt: at,
     };
     await this.client.execute(
-      `INSERT INTO bunwa_model_role_settings (role, provider, base_url, api_key, model, fallback_provider, fallback_base_url, fallback_api_key, fallback_model, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [role, settings.provider, settings.baseUrl, null, settings.model, settings.fallbackProvider, settings.fallbackBaseUrl, null, settings.fallbackModel, at],
+      `INSERT INTO bunwa_model_role_settings (role, provider, base_url, agent_id, api_key, model, fallback_provider, fallback_base_url, fallback_api_key, fallback_model, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [role, settings.provider, settings.baseUrl, settings.agentId, null, settings.model, settings.fallbackProvider, settings.fallbackBaseUrl, null, settings.fallbackModel, at],
     );
     return settings;
   }
@@ -1013,6 +1023,7 @@ export class SqlAgentStore implements AgentStore {
       role,
       provider: input.provider ?? current.provider,
       baseUrl: input.baseUrl ?? current.baseUrl,
+      agentId: input.agentId ?? current.agentId ?? '',
       hasApiKey: apiKey !== null,
       model: input.model ?? current.model,
       fallbackProvider: input.fallbackProvider ?? current.fallbackProvider,
@@ -1023,10 +1034,11 @@ export class SqlAgentStore implements AgentStore {
     };
 
     await this.client.execute(
-      `UPDATE bunwa_model_role_settings SET provider = ?, base_url = ?, api_key = ?, model = ?, fallback_provider = ?, fallback_base_url = ?, fallback_api_key = ?, fallback_model = ?, updated_at = ? WHERE role = ?`,
+      `UPDATE bunwa_model_role_settings SET provider = ?, base_url = ?, agent_id = ?, api_key = ?, model = ?, fallback_provider = ?, fallback_base_url = ?, fallback_api_key = ?, fallback_model = ?, updated_at = ? WHERE role = ?`,
       [
         settings.provider,
         settings.baseUrl,
+        settings.agentId,
         apiKey,
         settings.model,
         settings.fallbackProvider,

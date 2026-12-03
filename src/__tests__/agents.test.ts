@@ -221,6 +221,7 @@ describe('agent store', () => {
     const call = await store.updateModelRoleSettings('call', {
       provider: 'google',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+      agentId: 'fish-agent-id',
       apiKey: 'google-key',
       model: 'gemini-3.8-flash',
       fallbackProvider: 'openai-compatible',
@@ -230,6 +231,7 @@ describe('agent store', () => {
     });
     expect(call.role).toBe('call');
     expect(call.provider).toBe('google');
+    expect(call.agentId).toBe('fish-agent-id');
     expect(call.fallbackProvider).toBe('openai-compatible');
 
     const roles = await store.listModelRoleSettings();

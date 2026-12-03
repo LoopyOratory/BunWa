@@ -192,6 +192,8 @@ export type ModelRole = 'chat' | 'voice' | 'call' | 'vision' | 'stt';
 export interface ModelRoleConfig {
   provider: ModelProviderType;
   baseUrl: string;
+  /** Provider-side agent id (for example a Fish Audio or ElevenLabs agent). */
+  agentId?: string;
   /** The key is never returned to the browser; this says whether one is stored. */
   hasApiKey: boolean;
   model: string;
@@ -245,6 +247,7 @@ export interface VisionSettings {
 export interface UpdateModelRoleSettingsInput {
   provider?: ModelProviderType;
   baseUrl?: string;
+  agentId?: string;
   apiKey?: string | null;
   model?: string;
   fallbackProvider?: ModelProviderType;

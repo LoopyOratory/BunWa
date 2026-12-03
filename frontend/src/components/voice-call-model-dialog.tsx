@@ -95,6 +95,7 @@ export function VoiceCallModelDialog({
       const next = await agentApi.updateModelRole(role, {
         provider: settings.provider,
         baseUrl: settings.baseUrl,
+        agentId: settings.agentId ?? "",
         apiKey: apiKey.trim() ? apiKey.trim() : undefined,
         model: settings.model,
         fallbackProvider: settings.fallbackProvider,
@@ -204,6 +205,20 @@ export function VoiceCallModelDialog({
                     placeholder={role === "vision" ? "gemini-3.8-flash" : "s2.1-pro"}
                   />
                 </div>
+                {role === "call" && (
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="voice-agent-id">Call agent ID</Label>
+                    <Input
+                      id="voice-agent-id"
+                      value={settings.agentId ?? ""}
+                      onChange={(event) => setSettings({ ...settings, agentId: event.target.value })}
+                      placeholder="Fish Audio agent ID (or ElevenLabs agent ID)"
+                    />
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      This is the hosted agent that answers calls. The model above is only its speech model.
+                    </p>
+                  </div>
+                )}
               </div>
             </section>
 

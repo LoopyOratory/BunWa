@@ -307,6 +307,7 @@ export function createAgentsRouter(): Hono {
       const settings = await agentService.updateModelRoleSettings(role, {
         provider: body.provider,
         baseUrl: typeof body.baseUrl === 'string' ? body.baseUrl : undefined,
+        agentId: typeof body.agentId === 'string' ? body.agentId.trim() : undefined,
         apiKey: body.apiKey === null ? null : typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : undefined,
         model: typeof body.model === 'string' ? body.model : undefined,
         fallbackProvider: body.fallbackProvider,

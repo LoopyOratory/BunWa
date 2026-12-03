@@ -264,6 +264,7 @@ export type ModelRole = "chat" | "voice" | "call" | "vision"
 export interface ModelRoleConfig {
   provider: ModelProviderType
   baseUrl: string
+  agentId?: string
   hasApiKey: boolean
   model: string
   fallbackProvider: ModelProviderType
