@@ -109,6 +109,21 @@ async function configuredFishAgentId(): Promise<string> {
   return env.fishAgentId;
 }
 
+/** Call agents only run on WEBJS; BUNWEB exposes call events but no call engine. */
+async function sessionSupportsCalls(): Promise<boolean> {
+  if (!env.apiKey) return true;
+  try {
+    const response = await fetch(`${env.bunwaUrl}/api/sessions/${encodeURIComponent(env.session)}`, {
+      headers: { 'X-Api-Key': env.apiKey },
+    });
+    if (!response.ok) return true;
+    const body = (await response.json()) as { config?: { engine?: unknown } };
+    return String(body?.config?.engine ?? '').toUpperCase() === 'WEBJS';
+  } catch {
+    return true;
+  }
+}
+
 async function activeCall(): Promise<any | null> {
   try {
     const { call } = await api('/calls/active');
@@ -119,6 +134,11 @@ async function activeCall(): Promise<any | null> {
 }
 
 async function main(): Promise<void> {
+  if (!(await sessionSupportsCalls())) {
+    console.error(`Call agents require a WEBJS session; ${env.session} is not WEBJS`);
+    process.exitCode = 1;
+    return;
+  }
   console.log(`watching for an incoming call (provider: ${env.provider})`);
   let accepted = false;
 

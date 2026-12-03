@@ -572,6 +572,7 @@ function CreateAgentDialog({
     createIfMissing: true,
   })
   const [sessions, setSessions] = useState<string[]>([])
+  const [webjsSessions, setWebjsSessions] = useState<string[]>([])
   const [chatSessions, setChatSessions] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -612,8 +613,18 @@ function CreateAgentDialog({
     })
     void api
       .getSessions()
-      .then((list) => setSessions(list.map((session) => session.name)))
-      .catch(() => setSessions([]))
+      .then((list) => {
+        setSessions(list.map((session) => session.name))
+        setWebjsSessions(
+          list
+            .filter((session) => String(session.config?.engine ?? "").toUpperCase() === "WEBJS")
+            .map((session) => session.name),
+        )
+      })
+      .catch(() => {
+        setSessions([])
+        setWebjsSessions([])
+      })
     void agentApi
       .mcpTools()
       .then((catalog) => setMcpTools(catalog.tools))
@@ -946,7 +957,7 @@ function CreateAgentDialog({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="__none__">Choose a session</SelectItem>
-                          {sessions.map((name) => (
+                          {webjsSessions.map((name) => (
                             <SelectItem key={name} value={name}>{name}</SelectItem>
                           ))}
                         </SelectContent>
@@ -987,6 +998,9 @@ function CreateAgentDialog({
                         value={callConfig.model}
                         onChange={(value) => setCallConfig({ ...callConfig, model: value })}
                       />
+                      <p className="text-xs text-muted-foreground">
+                        Call agents are available only for WEBJS sessions. BUNWEB cannot answer WhatsApp calls.
+                      </p>
                     </div>
                   </div>
                 )}
@@ -1350,6 +1364,7 @@ function AgentDetailDialog({
     lastError: null,
   })
   const [sessionOptions, setSessionOptions] = useState<string[]>([])
+  const [webjsSessionOptions, setWebjsSessionOptions] = useState<string[]>([])
   const [handoffBusy, setHandoffBusy] = useState(false)
   const [agentKey, setAgentKey] = useState<string | null>(null)
   const [agentKeyMeta, setAgentKeyMeta] = useState<{
@@ -1401,8 +1416,18 @@ function AgentDetailDialog({
       .finally(() => setLoading(false))
     void api
       .getSessions()
-      .then((list) => setSessionOptions(list.map((session) => session.name)))
-      .catch(() => setSessionOptions([]))
+      .then((list) => {
+        setSessionOptions(list.map((session) => session.name))
+        setWebjsSessionOptions(
+          list
+            .filter((session) => String(session.config?.engine ?? "").toUpperCase() === "WEBJS")
+            .map((session) => session.name),
+        )
+      })
+      .catch(() => {
+        setSessionOptions([])
+        setWebjsSessionOptions([])
+      })
   }, [agent])
 
   const savePrompt = async () => {
@@ -1761,7 +1786,7 @@ function AgentDetailDialog({
                   <DialogTitle>{agent?.name}</DialogTitle>
                   {agent && <StatusBadge status={agent.status} />}
                   {agent?.engaged && <AgentEngagedBadge engaged={agent.engaged} />}
-                  {agent && (
+                  {agent && chatSessions.length > 0 && (
                     <AgentSessionsPicker
                       value={chatSessions}
                       options={sessionChoices}
@@ -1870,7 +1895,7 @@ function AgentDetailDialog({
                     <div>
                       <p className="text-sm font-medium">Call agent</p>
                       <p className="text-xs text-muted-foreground">
-                        This agent has no reply sessions, so it is a call agent. Link it to one WhatsApp session and enter the provider's agent ID.
+                        This agent has no reply sessions, so it is a call agent. Link it to one WEBJS session and enter the provider's agent ID. Call agents are not available to BUNWEB sessions.
                       </p>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -1906,7 +1931,7 @@ function AgentDetailDialog({
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="__none__">Not linked</SelectItem>
-                            {sessionOptions.map((name) => (
+                            {webjsSessionOptions.map((name) => (
                               <SelectItem key={name} value={name}>{name}</SelectItem>
                             ))}
                           </SelectContent>
@@ -1921,7 +1946,7 @@ function AgentDetailDialog({
                           placeholder="Fish Audio agent ID or ElevenLabs agent ID"
                         />
                         <p className="text-xs text-muted-foreground">
-                          This is the hosted agent that answers calls. It is separate from the model used by chat.
+                          This is the hosted agent that answers calls. It is separate from the model used by chat. Only WEBJS sessions can answer WhatsApp calls.
                         </p>
                       </div>
                       <div className="space-y-2 sm:col-span-2">
@@ -2516,7 +2541,7 @@ export function AgentsPage() {
 
         <SectionHeading
           title="Chat and call agents"
-          description="Chat agents answer WhatsApp messages. Call agents are linked to a call session and a provider-side agent ID."
+          description="Chat agents answer WhatsApp messages. Call agents are linked to a WEBJS call session and a provider-side agent ID."
           action={
             <Button variant="ghost" size="sm" onClick={() => void load()} disabled={loading}>
               <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> Refresh
