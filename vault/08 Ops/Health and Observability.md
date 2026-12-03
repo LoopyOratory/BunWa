@@ -2,14 +2,15 @@
 type: note
 section: ops
 tags: [bunwa, ops, observability]
-updated: 2026-09-14
+updated: 2026-12-02
 source: src/api/health.routes.ts, src/api/server.routes.ts, src/api/workers.routes.ts, src/core/shutdown.service.ts
 status: shipped
 ---
 
 # 📈 Health and Observability
 
-Three signals, no metrics endpoint: **health probes**, **structured logs (pino)**, **audit rows**.
+Signals: **health probes**, **structured logs (pino)**, **audit rows** and a **resource snapshot**
+for the dashboard. There is still no Prometheus metrics endpoint.
 
 ## Health probes
 
@@ -22,6 +23,21 @@ Three signals, no metrics endpoint: **health probes**, **structured logs (pino)*
 
 Health thresholds you can tune: `WHATSAPP_HEALTH_MEDIA_FILES_THRESHOLD_MB`,
 `WHATSAPP_HEALTH_SESSION_FILES_THRESHOLD_MB` (both default 100 MB), `WHATSAPP_HEALTH_MONGO_TIMEOUT_MS`.
+
+### Resource snapshot
+
+`GET /api/dashboard/resources` (dashboard auth) returns a point-in-time snapshot for the dashboard's
+**Resources** panel:
+
+- host load (1/5/15m), memory used/total, swap and disk for the session volume;
+- the Bun process: RSS, heap used/total, uptime and average CPU since start;
+- per session: Chrome process count, summed RSS and average CPU for WEBJS, plus disk usage for
+  `webjs/session-<name>` and `bunweb/<name>`.
+
+WEBJS processes are matched through `/proc/<pid>/cmdline` on
+`--user-data-dir=<sessions>/webjs/session-<name>`; BUNWEB runs inside the Bun process and reports
+storage only. Disk sizes are cached for 60 seconds. It is a snapshot, not a time series — nothing is
+persisted ([[Dashboard]]).
 
 ### Graceful shutdown
 
@@ -66,8 +82,9 @@ This is the closest thing to an activity log and the first place to look for "wh
 - **No per-session uptime/history** beyond the session `_status` in `.sessions-index.json` and the
   WebSocket `session.status` stream.
 
-If you need metrics, the cheapest path is scraping `/api/workers` + `/health` from the outside, or
-adding a small `/metrics` route next to `health.routes.ts` ([[Roadmap]]).
+If you need metrics, start with `/api/dashboard/resources` for a live snapshot, scrape
+`/api/workers` + `/health` from the outside for uptime, or add a small `/metrics` route next to
+`health.routes.ts` ([[Roadmap]]).
 
 ## Related
 

@@ -2,7 +2,7 @@
 type: note
 section: development
 tags: [bunwa, dev, history]
-updated: 2026-09-29
+updated: 2026-12-02
 source: git log
 status: shipped
 ---
@@ -11,6 +11,18 @@ status: shipped
 
 Recent commit history, grouped by theme — the "what changed and why" that a fresh clone doesn't tell you.
 Newest work first within each theme.
+
+## Dashboard resources, event replay and agent handoff (2026-12-02)
+
+| Area | What changed |
+|---|---|
+| Resource monitor | `GET /api/dashboard/resources` and a dashboard section: host load/memory/disk, Bun process RSS/heap/CPU, and per-session Chrome RSS/CPU/disk. WEBJS processes are matched by `--user-data-dir`; BUNWEB reports in-process. |
+| Event monitor | The feed replays the last 30 minutes before going live. `SessionManager` keeps a 5,000-entry in-memory ring buffer and `/ws` accepts `history=<seconds>`; only the Event monitor opts in, so the chat page never receives replayed messages. |
+| Human handoff | Deterministic WhatsApp groups, admin resolution and a customer-request trigger with a runtime pause ([[Agents]]). |
+| Agent replies | One agent can reply on several sessions (`settings.chat.sessions[]`), with a unique-owner guard per session and a header multi-select. |
+| Skill imports | Agents accept `.md` and `.zip` skill uploads. The server preflights the zip central directory before inflating (zip-bomb guard) and ignores `__MACOSX` and dotfile segments. |
+| Screenshots | Session screenshots open in a temporary dialog that unmounts on close, so no base64 remains in the tree; Chrome gets a restart-and-retry when it stops responding. |
+| WEBJS groups | `createGroup` can resolve with a string error instead of throwing; it is now treated as a failure instead of crashing the caller. |
 
 ## Uploads and NOWEB history sync (2026-10-13)
 

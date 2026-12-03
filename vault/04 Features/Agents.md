@@ -497,6 +497,47 @@ Review collection is enabled per agent (`settings.reviewEnabled`) and can be
 overridden per conversation (`reviewEnabled`). A conversation with reviews
 disabled still closes on schedule, but no review message is sent.
 
+## Replying on WhatsApp
+
+A chat-bound agent answers inbound messages on one or more sessions. The binding lives in
+`settings.chat`:
+
+```json
+{ "chat": { "enabled": true, "sessions": ["personal", "support"] } }
+```
+
+Old agents with a single `session` value are still read. A session can belong to only one agent:
+the dashboard's session picker blocks a second claim with an inline warning instead of letting two
+agents answer the same number.
+
+## Human handoff
+
+When a customer asks for a person, the runtime can find or create a WhatsApp group containing the
+customer and the admins, then pause the agent on that chat. Settings live in `settings.handoff`:
+
+```json
+{
+  "handoff": {
+    "enabled": true,
+    "session": "calltest",
+    "admins": ["233500000000"],
+    "groupName": "Support handoff",
+    "createIfMissing": true
+  }
+}
+```
+
+Leave `groupName` empty for the deterministic default. A human reply in the chat also pauses the
+agent; both paths use `BUNWA_CHAT_HAND_BACK_MINUTES` (default 30). Re-run the lookup with
+`POST /api/agents/:id/handoff/group`, which stores the resolved `groupId`.
+
+## Skill imports
+
+`POST /api/agents/skills/parse` accepts multipart `.md` or `.zip` uploads and returns parsed skills
+for the wizard without saving them. A zip may contain flat `.md` files or one `<skill>/SKILL.md` per
+skill; `__MACOSX` and dotfile segments are ignored. The zip central directory is preflighted before
+inflating (entry count, uncompressed size and compression-ratio guards).
+
 ## Admin UI
 
 `/agents` in the BunWa dashboard:
@@ -504,9 +545,9 @@ disabled still closes on schedule, but no review message is sent.
 - lists agents with status and analytics
 - creates an agent through a five-step wizard
 - lets the admin build the prompt with questions or paste one
-- adds skills and knowledge before creation
-- opens an agent to edit the prompt, manage skills/knowledge, and inspect
-  analytics
+- adds skills and knowledge before creation, including `.md`/`.zip` skill imports
+- opens an agent to edit the prompt, manage skills/knowledge, choose the reply sessions and
+  inspect analytics
 
 The page is admin-only; BunWa's existing dashboard shell and visual language
 are preserved.

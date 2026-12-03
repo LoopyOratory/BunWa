@@ -2,7 +2,7 @@
 type: note
 section: frontend
 tags: [bunwa, frontend, ui]
-updated: 2026-09-14
+updated: 2026-12-02
 source: frontend/
 status: shipped
 ---
@@ -57,7 +57,7 @@ frontend/src/
 
 | Route | Page | What it does |
 |---|---|---|
-| `/` | Dashboard | stat cards, version/workers, sessions table with start/stop/restart/logout/delete/screenshot |
+| `/` | Dashboard | stat cards, version/workers, resource monitor, sessions table with start/stop/restart/logout/delete/screenshot |
 | `/sessions` | Sessions | same actions + QR/pairing entry, session detail dialog |
 | `/sessions/:id/chat`, `/chat` | Chat | session selector, conversation list, live message thread, send text/media/voice/video/location/poll/buttons, edit/delete/pin/react, post statuses |
 | `/workers` | Workers | worker instances table with semantic badges |
@@ -67,12 +67,29 @@ frontend/src/
 | `/logs` | Audit Logs | `GET /api/audit` with filters + CSV export (live-verified 2026-09-29: rows rendered for a full session lifecycle) |
 | `/infrastructure` | Infrastructure | DB / storage / queue settings, save + restart |
 | `/queue` | → `/infrastructure` | redirect — queue monitoring is not wired in this build; the sidebar no longer lists it, old bookmarks land on the queue configuration card |
-| `/events` | Event monitor | live `/ws` stream (500-entry buffer), filter, search, pause, download (live-verified 2026-09-29: streamed every `session.status` transition) |
+| `/events` | Event monitor | live `/ws` stream with the last 30 minutes replayed on open; 500-entry in-page buffer, filter, search, pause, download (live-verified 2026-09-29: streamed every `session.status` transition) |
 | `/docs` | Docs | iframe of `/api-docs/` |
 | `*` | Not found | explicit 404 with links to Dashboard, Agent analytics and API docs |
 
 QR pairing lives in `session-detail-dialog.tsx` (QR refreshed every 5 s, phone pairing code, screenshot).
 Webhook / proxy / engine / ignore / MCP settings live in `session-settings-dialog.tsx` tabs.
+
+## Resource monitor (2026-12-02)
+
+The dashboard's **Resources** section sits between Sessions and Activity and answers "is a session
+eating the host?" without shell access (`components/dashboard/resource-monitor.tsx`).
+
+- **Host:** 1/5/15-minute load against the core count, memory used/total with swap, and disk
+  used/total for the session volume. Gauges turn amber at 70% and red at 90%.
+- **Bun process:** average CPU since start, RSS, heap used and uptime.
+- **Per session:** Chrome process count, summed RSS and average CPU for WEBJS; disk usage across
+  `webjs/session-<name>` and `bunweb/<name>`. BUNWEB runs inside the Bun process, so it reports
+  "in Bun process" and shows storage only.
+- Data comes from `GET /api/dashboard/resources` every 10 seconds. WEBJS figures are matched from
+  `/proc/<pid>/cmdline` on `--user-data-dir=<sessions>/webjs/session-<name>`; disk sizes are cached
+  for 60 seconds per session ([[Health and Observability]]).
+- The table switches to stacked cards below `md` (768px), so the phone layout has no horizontal
+  scrolling.
 
 ## Design system
 
