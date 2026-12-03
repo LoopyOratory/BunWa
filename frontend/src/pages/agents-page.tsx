@@ -68,7 +68,7 @@ import {
   type McpToolInfo,
   type ModelProbeResult,
   type ModelProviderType,
-  type ModelSettings,
+  type ModelRoleSettings,
   type ParsedSkillDraft,
 } from "@/lib/agents-api"
 import { api } from "@/lib/api"
@@ -244,7 +244,7 @@ function ModelSettingsDialog({
   onOpenChange: (open: boolean) => void
   onSaved: () => void
 }) {
-  const [settings, setSettings] = useState<ModelSettings | null>(null)
+  const [settings, setSettings] = useState<ModelRoleSettings | null>(null)
   const [apiKey, setApiKey] = useState("")
   const [fallbackApiKey, setFallbackApiKey] = useState("")
   const [loading, setLoading] = useState(false)
@@ -261,7 +261,7 @@ function ModelSettingsDialog({
       setLoading(true)
     })
     agentApi
-      .modelSettings()
+      .modelRole("chat")
       .then((current) => setSettings(current))
       .catch(() => toast.error("Could not load model settings"))
       .finally(() => setLoading(false))
@@ -271,7 +271,7 @@ function ModelSettingsDialog({
     if (!settings) return
     setSaving(true)
     try {
-      const next = await agentApi.updateModelSettings({
+      const next = await agentApi.updateModelRole("chat", {
         provider: settings.provider,
         baseUrl: settings.baseUrl,
         apiKey: apiKey.trim() ? apiKey.trim() : undefined,
@@ -296,7 +296,16 @@ function ModelSettingsDialog({
   const test = async () => {
     setTesting(true)
     try {
-      const next = await agentApi.testModelSettings()
+      const next = await agentApi.testModelSettings({
+        provider: settings?.provider,
+        baseUrl: settings?.baseUrl,
+        apiKey: apiKey.trim() || undefined,
+        model: settings?.model,
+        fallbackProvider: settings?.fallbackProvider,
+        fallbackBaseUrl: settings?.fallbackBaseUrl,
+        fallbackApiKey: fallbackApiKey.trim() || undefined,
+        fallbackModel: settings?.fallbackModel,
+      })
       setResults(next)
       if (next.every((result) => result.ok)) toast.success("Primary and fallback models responded")
       else if (next.some((result) => result.ok)) toast.warning("One model responded; check the failing one")

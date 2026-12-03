@@ -281,13 +281,25 @@ export class AgentService {
     return (await getStore()).updateModelSettings(input);
   }
 
-  async testModelSettings(): Promise<ModelProbeResult[]> {
-    // The dashboard's Test button must probe what the runtime actually uses.
-    // It used to read the legacy single-model row, which the role migration
-    // left empty, so a healthy install reported "No primary model is set."
+  async testModelSettings(overrides: UpdateModelRoleSettingsInput = {}): Promise<ModelProbeResult[]> {
+    // The dashboard's Test button must probe what the runtime actually uses,
+    // including values the operator has typed but not saved yet. The role is
+    // the canonical chat configuration; the legacy single-model row is ignored.
     const store = await getStore();
     const chat = await store.getModelRoleSettingsSecrets('chat');
-    const results = await probeModelSettings({ ...chat, id: 'chat' });
+    const merged = {
+      ...chat,
+      provider: overrides.provider ?? chat.provider,
+      baseUrl: overrides.baseUrl ?? chat.baseUrl,
+      apiKey: overrides.apiKey === undefined ? chat.apiKey : overrides.apiKey,
+      model: overrides.model ?? chat.model,
+      fallbackProvider: overrides.fallbackProvider ?? chat.fallbackProvider,
+      fallbackBaseUrl: overrides.fallbackBaseUrl ?? chat.fallbackBaseUrl,
+      fallbackApiKey:
+        overrides.fallbackApiKey === undefined ? chat.fallbackApiKey : overrides.fallbackApiKey,
+      fallbackModel: overrides.fallbackModel ?? chat.fallbackModel,
+    };
+    const results = await probeModelSettings({ ...merged, id: 'chat' });
     return results.map((result) => ({ ...result, role: 'chat' }));
   }
 

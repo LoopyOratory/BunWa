@@ -672,8 +672,20 @@ export const agentApi = {
       body: JSON.stringify(input),
     }).then((r) => r.settings),
 
-  testModelSettings: () =>
-    request<{ results: ModelProbeResult[] }>("/api/agents/models/settings/test", { method: "POST" }).then((r) => r.results),
+  testModelSettings: (input?: {
+    provider?: ModelProviderType
+    baseUrl?: string
+    apiKey?: string
+    model?: string
+    fallbackProvider?: ModelProviderType
+    fallbackBaseUrl?: string
+    fallbackApiKey?: string
+    fallbackModel?: string
+  }) =>
+    request<{ results: ModelProbeResult[] }>("/api/agents/models/settings/test", {
+      method: "POST",
+      body: JSON.stringify(input ?? {}),
+    }).then((r) => r.results),
 
   modelRoles: () =>
     request<{ roles: ModelRoleSettings[] }>("/api/agents/models/roles").then((r) => r.roles),

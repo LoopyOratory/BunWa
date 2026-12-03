@@ -255,7 +255,24 @@ export function createAgentsRouter(): Hono {
   router.post(
     '/models/settings/test',
     policiesMiddleware(CanServer(Action.Manage)),
-    async (c) => c.json({ results: await agentService.testModelSettings() }),
+    async (c) => {
+      const body = await c.req.json().catch(() => ({}));
+      const results = await agentService.testModelSettings({
+        provider: body.provider,
+        baseUrl: typeof body.baseUrl === 'string' ? body.baseUrl : undefined,
+        apiKey:
+          typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : undefined,
+        model: typeof body.model === 'string' ? body.model : undefined,
+        fallbackProvider: body.fallbackProvider,
+        fallbackBaseUrl: body.fallbackBaseUrl,
+        fallbackApiKey:
+          typeof body.fallbackApiKey === 'string' && body.fallbackApiKey.trim()
+            ? body.fallbackApiKey.trim()
+            : undefined,
+        fallbackModel: typeof body.fallbackModel === 'string' ? body.fallbackModel : undefined,
+      });
+      return c.json({ results });
+    },
   );
 
   /* ---------------------------------------------------------------------- */
