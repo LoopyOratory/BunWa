@@ -67,8 +67,10 @@
 services:
   bunwa:
     # Published image; select the tag with BUNWA_TAG instead of editing here.
-    # Use BUNWA_TAG=chrome (or sha-<commit>-chrome) only for WEBJS.
-    image: loopyoratory/bunwa:${BUNWA_TAG:-sha-931f1e8}
+    # Use BUNWA_TAG=chrome (or sha-<commit>-chrome) only for WEBJS. 1Panel's
+    # UpdateContainer action may ignore this interpolation and keep pulling
+    # latest, so set the image literally when using the panel.
+    image: loopyoratory/bunwa:${BUNWA_TAG:-sha-88fd947}
     env_file:
       - .env
     environment:
