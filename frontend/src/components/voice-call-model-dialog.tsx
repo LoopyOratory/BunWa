@@ -19,25 +19,19 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
+import { ProviderSelect } from "@/components/provider-select"
 import {
   agentApi,
-  type ModelProviderType,
   type ModelRole,
   type ModelRoleSettings,
 } from "@/lib/agents-api"
-
-const PROVIDERS: Array<{ value: ModelProviderType; label: string }> = [
-  { value: "fish", label: "Fish Audio" },
-  { value: "elevenlabs", label: "ElevenLabs" },
-  { value: "google", label: "Google" },
-  { value: "openai-compatible", label: "GPT / OpenAI-compatible" },
-]
-
-const VISION_PROVIDERS: Array<{ value: ModelProviderType; label: string }> = [
-  { value: "openai-compatible", label: "GPT / OpenAI-compatible" },
-  { value: "anthropic", label: "Anthropic" },
-  { value: "google", label: "Google" },
-]
+import {
+  presetsForRole,
+  presetById,
+  presetIdForUrl,
+  type ProviderPreset,
+  type ProviderRole,
+} from "@/lib/provider-presets"
 
 const ROLES: Array<{ value: ModelRole; label: string }> = [
   { value: "chat", label: "Chat model" },
@@ -59,6 +53,12 @@ export function VoiceCallModelDialog({
   const [fallbackApiKey, setFallbackApiKey] = useState("")
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [primaryPreset, setPrimaryPreset] = useState("fish")
+  const [fallbackPreset, setFallbackPreset] = useState("elevenlabs")
+
+  const pool = presetsForRole(role as ProviderRole)
+  const primaryChoice = presetById(primaryPreset)
+  const fallbackChoice = presetById(fallbackPreset)
 
   useEffect(() => {
     if (!open) return
@@ -69,24 +69,39 @@ export function VoiceCallModelDialog({
     })
     agentApi
       .modelRole(role)
-      .then((current) => setSettings(current))
+      .then((current) => {
+        setSettings(current)
+        setPrimaryPreset(presetIdForUrl(current.baseUrl, current.provider, role as ProviderRole))
+        setFallbackPreset(
+          current.fallbackModel || current.fallbackBaseUrl
+            ? presetIdForUrl(current.fallbackBaseUrl, current.fallbackProvider, role as ProviderRole)
+            : "custom",
+        )
+      })
       .catch(() => toast.error("Could not load model settings"))
       .finally(() => setLoading(false))
   }, [open, role])
 
-  useEffect(() => {
-    if (role !== "vision" || !settings) return
-    const allowed = new Set(VISION_PROVIDERS.map((provider) => provider.value))
-    if (!allowed.has(settings.provider) || !allowed.has(settings.fallbackProvider)) {
-      queueMicrotask(() => {
-        setSettings({
-          ...settings,
-          provider: allowed.has(settings.provider) ? settings.provider : "openai-compatible",
-          fallbackProvider: allowed.has(settings.fallbackProvider) ? settings.fallbackProvider : "openai-compatible",
-        })
+  const applyPreset = (preset: ProviderPreset, target: "primary" | "fallback") => {
+    if (!settings) return
+    if (target === "primary") {
+      setPrimaryPreset(preset.id)
+      setSettings({
+        ...settings,
+        provider: preset.provider,
+        baseUrl: preset.baseUrl || settings.baseUrl,
+        model: preset.model || settings.model,
       })
+      return
     }
-  }, [role, settings])
+    setFallbackPreset(preset.id)
+    setSettings({
+      ...settings,
+      fallbackProvider: preset.provider,
+      fallbackBaseUrl: preset.baseUrl || settings.fallbackBaseUrl,
+      fallbackModel: preset.model || settings.fallbackModel,
+    })
+  }
 
   const save = async () => {
     if (!settings) return
@@ -113,8 +128,6 @@ export function VoiceCallModelDialog({
       setSaving(false)
     }
   }
-
-  const availableProviders = role === "vision" || role === "chat" ? VISION_PROVIDERS : PROVIDERS
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -160,21 +173,15 @@ export function VoiceCallModelDialog({
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Primary model</p>
               <div className="space-y-2">
                 <Label htmlFor="voice-provider">Provider</Label>
-                <Select
-                  value={settings.provider}
-                  onValueChange={(provider) => setSettings({ ...settings, provider: provider as ModelProviderType })}
-                >
-                  <SelectTrigger id="voice-provider" className="w-full">
-                    <SelectValue placeholder="Pick a provider" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableProviders.map((provider) => (
-                      <SelectItem key={provider.value} value={provider.value}>
-                        {provider.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ProviderSelect
+                  id="voice-provider"
+                  value={primaryPreset}
+                  presets={pool}
+                  onPick={(preset) => applyPreset(preset, "primary")}
+                />
+                <p className="text-xs text-muted-foreground">
+                  The platform icon is fixed; the URL and model below stay editable.
+                </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -183,7 +190,7 @@ export function VoiceCallModelDialog({
                     id="voice-base-url"
                     value={settings.baseUrl}
                     onChange={(event) => setSettings({ ...settings, baseUrl: event.target.value })}
-                    placeholder={role === "vision" ? "https://generativelanguage.googleapis.com/v1beta" : "https://api.fish.audio/v1"}
+                    placeholder={primaryChoice?.baseUrl || "https://api.fish.audio/v1"}
                   />
                 </div>
                 <div className="space-y-2">
@@ -202,7 +209,7 @@ export function VoiceCallModelDialog({
                     id="voice-model"
                     value={settings.model}
                     onChange={(event) => setSettings({ ...settings, model: event.target.value })}
-                    placeholder={role === "vision" ? "gemini-3.8-flash" : "s2.1-pro"}
+                    placeholder={primaryChoice?.model || "s2.1-pro"}
                   />
                 </div>
                 {role === "call" && (
@@ -228,21 +235,16 @@ export function VoiceCallModelDialog({
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fallback model</p>
               <div className="space-y-2">
                 <Label htmlFor="voice-fallback-provider">Fallback provider</Label>
-                <Select
-                  value={settings.fallbackProvider}
-                  onValueChange={(provider) => setSettings({ ...settings, fallbackProvider: provider as ModelProviderType })}
-                >
-                  <SelectTrigger id="voice-fallback-provider" className="w-full">
-                    <SelectValue placeholder="Pick a fallback provider" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableProviders.map((provider) => (
-                      <SelectItem key={provider.value} value={provider.value}>
-                        {provider.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ProviderSelect
+                  id="voice-fallback-provider"
+                  value={fallbackPreset}
+                  presets={pool}
+                  onPick={(preset) => applyPreset(preset, "fallback")}
+                  placeholder="Pick a fallback provider"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Optional. Clear the fallback model and save if you do not want a fallback.
+                </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -251,7 +253,7 @@ export function VoiceCallModelDialog({
                     id="voice-fallback-base-url"
                     value={settings.fallbackBaseUrl}
                     onChange={(event) => setSettings({ ...settings, fallbackBaseUrl: event.target.value })}
-                    placeholder={role === "vision" ? "https://api.openai.com/v1" : "https://api.elevenlabs.io/v1"}
+                    placeholder={fallbackChoice?.baseUrl || "https://api.elevenlabs.io/v1"}
                   />
                 </div>
                 <div className="space-y-2">
@@ -270,7 +272,7 @@ export function VoiceCallModelDialog({
                     id="voice-fallback-model"
                     value={settings.fallbackModel}
                     onChange={(event) => setSettings({ ...settings, fallbackModel: event.target.value })}
-                    placeholder={role === "vision" ? "gemini-3.8-flash" : "flash"}
+                    placeholder={fallbackChoice?.model || "eleven_flash_v2_5"}
                   />
                 </div>
               </div>

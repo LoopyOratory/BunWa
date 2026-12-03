@@ -71,7 +71,10 @@ import {
   type ParsedSkillDraft,
 } from "@/lib/agents-api"
 import { api } from "@/lib/api"
-import { PROVIDER_PRESETS, presetById, presetIdForUrl, type ProviderPreset } from "@/lib/provider-presets"
+import { presetsForRole, presetIdForUrl, type ProviderPreset } from "@/lib/provider-presets"
+import { ProviderSelect } from "@/components/provider-select"
+
+const CHAT_PRESETS = presetsForRole("chat")
 
 type DraftSkill = { name: string; description: string; instructions: string; enabled: boolean }
 type DraftKnowledge = { name: string; kind: "text" | "file"; content: string; file?: File }
@@ -348,24 +351,6 @@ function ModelSettingsDialog({
     })
   }
 
-  const presetSelect = (value: string, onPick: (preset: ProviderPreset) => void, id: string) => (
-    <Select value={value} onValueChange={(next) => {
-      const preset = presetById(next)
-      if (preset) onPick(preset)
-    }}>
-      <SelectTrigger id={id} className="w-full">
-        <SelectValue placeholder="Choose a provider" />
-      </SelectTrigger>
-      <SelectContent>
-        {PROVIDER_PRESETS.map((preset) => (
-          <SelectItem key={preset.id} value={preset.id}>
-            {preset.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto">
@@ -392,7 +377,12 @@ function ModelSettingsDialog({
               </div>
               <div className="space-y-2">
                 <Label htmlFor="model-preset">Provider</Label>
-                {presetSelect(primaryPreset, (preset) => applyPreset(preset, "primary"), "model-preset")}
+                <ProviderSelect
+                  id="model-preset"
+                  value={primaryPreset}
+                  presets={CHAT_PRESETS}
+                  onPick={(preset) => applyPreset(preset, "primary")}
+                />
                 <p className="text-xs text-muted-foreground">
                   Picks a starting point. Every field below stays editable.
                 </p>
@@ -435,7 +425,12 @@ function ModelSettingsDialog({
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fallback model</p>
               <div className="space-y-2">
                 <Label htmlFor="fallback-preset">Provider</Label>
-                {presetSelect(fallbackPreset, (preset) => applyPreset(preset, "fallback"), "fallback-preset")}
+                <ProviderSelect
+                  id="fallback-preset"
+                  value={fallbackPreset}
+                  presets={CHAT_PRESETS}
+                  onPick={(preset) => applyPreset(preset, "fallback")}
+                />
                 <p className="text-xs text-muted-foreground">
                   Optional. Clear the fallback model and save if you do not want a fallback.
                 </p>
