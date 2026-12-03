@@ -137,6 +137,17 @@ interface ChatRuntimeDeps {
 
 const isGroup = (jid: string) => jid.endsWith('@g.us');
 const isBroadcast = (jid: string) => jid.endsWith('@broadcast') || jid.endsWith('@status');
+/**
+ * WhatsApp delivers a status update with the publisher in `from` and
+ * `status@broadcast` in `to` on some engines. Checking only `from` let the bot
+ * answer status updates, so check both sides and the engine's status type.
+ */
+const isStatusUpdate = (payload: NormalizedChatMessage) =>
+  payload.from === 'status@broadcast' ||
+  payload.to === 'status@broadcast' ||
+  payload.from.endsWith('@status') ||
+  payload.to.endsWith('@status') ||
+  payload.type === 'status';
 
 class ChatRuntimeService {
   private manager: SessionManager | null = null;
@@ -342,6 +353,7 @@ class ChatRuntimeService {
 
   private async onMessage(session: string, event: BUNWAEvents, payload: NormalizedChatMessage): Promise<void> {
     if (!payload?.from) return;
+    if (isStatusUpdate(payload)) return;
 
     // Outbound: watch for human replies (the bot's own echoes are expected).
     if (payload.fromMe) {

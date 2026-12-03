@@ -102,6 +102,24 @@ import { WebJSMediaProcessor } from './webjs.media-processor';
 // ---------------------------------------------------------------------------
 const WEBJS_SESSIONS_DIR = path.join(process.cwd(), '.sessions', 'webjs');
 
+/**
+ * WhatsApp Web can present a status update as a normal Message: the publisher
+ * is `from`, while `to` (or the id's remote) is `status@broadcast`. Check every
+ * carrier before the message enters the event stream.
+ */
+function isWebjsStatusMessage(msg: any): boolean {
+  const candidates = [msg?.from, msg?.to, msg?.id?.remote, msg?.id?._serialized];
+  return (
+    candidates.some(
+      (value) =>
+        typeof value === 'string' &&
+        (value === 'status@broadcast' || value.endsWith('@status')),
+    ) ||
+    msg?.isStatus === true ||
+    msg?.type === 'status'
+  );
+}
+
 // ---------------------------------------------------------------------------
 // WhatsApp Web version pinning
 //
@@ -459,6 +477,8 @@ export class WhatsappSessionWebJs extends WhatsappSession {
    * id so downstream consumers (webhooks, WS, chat runtime) see one event.
    */
   private async emitInbound(msg: any): Promise<void> {
+    // Status updates are not customer messages; never let one reach the agent.
+    if (isWebjsStatusMessage(msg)) return;
     // `message` and `message_create` can both fire for a message this device
     // sent. The serialized id is the reliable direction marker when fromMe is
     // stale on a LID event; never route an outbound echo through answer().
@@ -641,6 +661,7 @@ export class WhatsappSessionWebJs extends WhatsappSession {
     // Outgoing messages (from me) and incoming fallback (when the 'message'
     // event does not fire for LID-addressed chats).
     this.client.on('message_create', (msg: any) => {
+      if (isWebjsStatusMessage(msg)) return;
       if (isWebjsMessageFromMe(msg)) {
         if (!this.jids.include(msg.to)) return;
         const waMsg = this.mapIncomingMessage(msg);

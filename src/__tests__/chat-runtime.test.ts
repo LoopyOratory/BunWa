@@ -85,11 +85,11 @@ const stubFetch = (async () => {
   );
 }) as unknown as typeof fetch;
 
-function message(overrides: Partial<{ id: string; from: string; body: string; fromMe: boolean; hasMedia: boolean }> = {}) {
+function message(overrides: Partial<{ id: string; from: string; to: string; body: string; fromMe: boolean; hasMedia: boolean }> = {}) {
   return {
     id: overrides.id ?? `msg-${Math.random().toString(36).slice(2, 8)}`,
     from: overrides.from ?? '233555000111@c.us',
-    to: 'me',
+    to: overrides.to ?? 'me',
     body: overrides.body ?? 'How much is delivery?',
     type: 'text',
     timestamp: Math.floor(Date.now() / 1000),
@@ -197,6 +197,12 @@ describe('chat runtime pipeline', () => {
     calls.length = 0;
     await (chatRuntime as any).handleInbound('bound', message({ from: '120363@g.us', id: 'g1' }));
     await (chatRuntime as any).handleInbound('bound', message({ from: 'status@broadcast', id: 'b1' }));
+    // WhatsApp Web reports the publisher in `from` and the status JID in `to`;
+    // the old filter only checked `from`, so this shape produced a bot reply.
+    await (chatRuntime as any).handleInbound(
+      'bound',
+      message({ from: '233555000199@c.us', to: 'status@broadcast', id: 'b2' }),
+    );
     await (chatRuntime as any).handleInbound('bound', message({ body: '   ', id: 'e1' }));
     expect(calls.filter((c) => c.what === 'send')).toHaveLength(0);
   });

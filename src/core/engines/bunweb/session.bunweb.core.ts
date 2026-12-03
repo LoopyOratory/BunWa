@@ -103,7 +103,7 @@ import {
   type CustomPreviewInput,
   type LinkPreviewInfo,
 } from '../../utils/link-preview';
-import { isJidNewsletter, normalizeJid, participantId, toCusFormat, toJID, JidFilter, jidsFromKey, isJidBroadcast } from '../../utils/jids';
+import { isJidNewsletter, isJidStatusBroadcast, normalizeJid, participantId, toCusFormat, toJID, JidFilter, jidsFromKey, isJidBroadcast } from '../../utils/jids';
 import { DistinctAck, DistinctMessages } from '../../utils/reactive';
 import { flipObject, splitAt } from '../../../helpers';
 import { PairingCodeResponse } from '../../../structures/auth.dto';
@@ -3445,6 +3445,13 @@ export class WhatsappSessionBunWebCore extends WhatsappSession {
     ).pipe(
       map((event) => event.messages),
       mergeAll(),
+      // Status updates are not customer messages. Do not let them reach the
+      // agent even when the session's generic status ignore is off.
+      filter(
+        (msg) =>
+          !isJidStatusBroadcast(msg.key.remoteJid) &&
+          !isJidStatusBroadcast(msg.key.remoteJidAlt),
+      ),
       filter((msg) => this.jids.include(msg.key.remoteJid)),
       share(),
     );
