@@ -23,12 +23,14 @@ import { HandoffFields } from "@/components/handoff-fields"
 import { SkillImportButton } from "@/components/skill-import-button"
 import { AgentSessionsPicker } from "@/components/agent-sessions-picker"
 import { readAgentSessions } from "@/lib/agent-sessions"
+import { readAgentCall, type AgentCallConfig } from "@/lib/agent-call"
 import { handoffDraftFromSettings, handoffGroupStateFromSettings, type HandoffDraft, type HandoffGroupState } from "@/lib/handoff"
 import { McpSkillPicker } from "@/components/mcp-skill-picker"
 import { ExternalMcpServersDialog } from "@/components/external-mcp-servers-dialog"
 import { KnowledgeChunksDialog } from "@/components/knowledge-chunks-dialog"
 import { AttachmentReaderCard } from "@/components/attachment-reader-card"
 import { VoiceCallModelDialog } from "@/components/voice-call-model-dialog"
+import { ModelSelect } from "@/components/model-select"
 import { useAgentActivityStream } from "@/hooks/use-agent-activity"
 import { PageLayout } from "@/components/page-layout"
 import { EmptyState, ErrorState, SectionHeading, StatCard } from "@/components/primitives"
@@ -106,6 +108,8 @@ function StatusBadge({ status }: { status: Agent["status"] }) {
 function AgentCard({ agent, onOpen }: { agent: Agent; onOpen: (agent: Agent) => void }) {
   const navigate = useNavigate()
   const sessions = readAgentSessions(agent.settings)
+  const call = readAgentCall(agent.settings)
+  const callAgent = sessions.length === 0
   const repliesOn = sessions.length === 0 ? null : sessions.length === 1 ? sessions[0] : `${sessions[0]} +${sessions.length - 1}`
   return (
     <Card className="group cursor-pointer border-border/70 bg-card/70 transition hover:border-primary/40 hover:shadow-lg" onClick={() => onOpen(agent)}>
@@ -118,9 +122,11 @@ function AgentCard({ agent, onOpen }: { agent: Agent; onOpen: (agent: Agent) => 
             <div className="min-w-0">
               <CardTitle className="truncate text-base" title={agent.name}>{agent.name}</CardTitle>
               <CardDescription className="truncate">
-                {agent.model || "No model set"}
-                {agent.fallbackModel ? ` · fallback ${agent.fallbackModel}` : ""}
-                {agent.voice ? ` · ${agent.voice}` : ""}
+                {callAgent
+                  ? call.session
+                    ? `Call agent · ${call.session}`
+                    : "Call agent · not linked"
+                  : `${agent.model || "Default model"}${agent.fallbackModel ? ` · fallback ${agent.fallbackModel}` : ""}`}
               </CardDescription>
             </div>
           </div>
@@ -137,6 +143,14 @@ function AgentCard({ agent, onOpen }: { agent: Agent; onOpen: (agent: Agent) => 
         </div>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
+        {callAgent && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Badge variant={call.agentId ? "secondary" : "outline"}>
+              {call.agentId ? "Call agent linked" : "Call agent unconfigured"}
+            </Badge>
+            {call.agentId && <span className="truncate font-mono">{call.agentId}</span>}
+          </div>
+        )}
         <p className="line-clamp-3 min-h-[3.75rem] text-sm text-muted-foreground">
           {agent.prompt || "No prompt yet. Open the agent to build one."}
         </p>
@@ -509,15 +523,25 @@ function ModelSettingsDialog({
 function CreateAgentDialog({
   open,
   agents,
+  initialKind = "chat",
   onOpenChange,
   onCreated,
 }: {
   open: boolean
   agents: Agent[]
+  initialKind?: "chat" | "call"
   onOpenChange: (open: boolean) => void
   onCreated: () => void
 }) {
   const [step, setStep] = useState<Step>("Basics")
+  const [agentKind, setAgentKind] = useState<"chat" | "call">(initialKind)
+  const [callConfig, setCallConfig] = useState<AgentCallConfig>({
+    enabled: false,
+    session: "",
+    agentId: "",
+    provider: "fish",
+    model: "",
+  })
   const [name, setName] = useState("")
   const [model, setModel] = useState("")
   const [fallbackModel, setFallbackModel] = useState("")
@@ -558,6 +582,8 @@ function CreateAgentDialog({
     if (!open) return
     queueMicrotask(() => {
       setStep("Basics")
+      setAgentKind(initialKind)
+      setCallConfig({ enabled: false, session: "", agentId: "", provider: "fish", model: "" })
       setName("")
       setModel("")
       setFallbackModel("")
@@ -605,7 +631,7 @@ function CreateAgentDialog({
         }
       })
       .catch(() => toast.error("Could not load the prompt builder"))
-  }, [open])
+  }, [open, initialKind])
 
   const goNext = () => {
     const index = stepIndex(step)
@@ -699,6 +725,23 @@ function CreateAgentDialog({
       setStep("Handoff")
       return
     }
+    if (agentKind === "call" && (!callConfig.session.trim() || !callConfig.agentId.trim())) {
+      toast.error("Choose a call session and enter the provider's agent ID")
+      setStep("Basics")
+      return
+    }
+    if (
+      agentKind === "call" &&
+      agents.some(
+        (other) =>
+          readAgentCall(other.settings).session === callConfig.session.trim() &&
+          readAgentCall(other.settings).enabled,
+      )
+    ) {
+      toast.error("That call session already has a call agent")
+      setStep("Basics")
+      return
+    }
     setSaving(true)
     try {
       const textKnowledge = knowledge.filter((source) => source.kind === "text")
@@ -712,10 +755,21 @@ function CreateAgentDialog({
         settings: {
           reviewEnabled,
           chat: {
-            enabled: chatSessions.length > 0,
-            sessions: chatSessions,
-            session: chatSessions[0] ?? "",
+            enabled: agentKind === "chat" && chatSessions.length > 0,
+            sessions: agentKind === "chat" ? chatSessions : [],
+            session: agentKind === "chat" ? (chatSessions[0] ?? "") : "",
           },
+          ...(agentKind === "call"
+            ? {
+                call: {
+                  enabled: true,
+                  session: callConfig.session.trim(),
+                  agentId: callConfig.agentId.trim(),
+                  provider: callConfig.provider,
+                  model: callConfig.model.trim(),
+                },
+              }
+            : {}),
           mcp: {
             enabled: selectedMcpTools.length > 0,
             allowedTools: selectedMcpTools,
@@ -811,23 +865,44 @@ function CreateAgentDialog({
           <div className="flex-1 overflow-y-auto px-6 py-5">
             {step === "Basics" && (
               <div className="grid gap-5 md:grid-cols-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2">
+                  <div>
+                    <p className="text-sm font-medium">Agent type</p>
+                    <p className="text-xs text-muted-foreground">
+                      Chat agents answer WhatsApp messages. Call agents are linked to a call session and a hosted agent ID.
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={agentKind === "chat" ? "default" : "outline"}
+                      onClick={() => setAgentKind("chat")}
+                    >
+                      Chat agent
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={agentKind === "call" ? "default" : "outline"}
+                      onClick={() => setAgentKind("call")}
+                    >
+                      Call agent
+                    </Button>
+                  </div>
+                </div>
                 <div className="space-y-2 md:col-span-2">
                   <Label htmlFor="agent-name">Agent name</Label>
                   <Input id="agent-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Vei’s Support" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="agent-model">Model</Label>
-                  <Input id="agent-model" value={model} onChange={(event) => setModel(event.target.value)} placeholder="gemini-3.8-flash" />
+                  <ModelSelect id="agent-model" value={model} onChange={setModel} />
                   <p className="text-xs text-muted-foreground">Leave blank to use the platform default.</p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="agent-fallback-model">Fallback model</Label>
-                  <Input
-                    id="agent-fallback-model"
-                    value={fallbackModel}
-                    onChange={(event) => setFallbackModel(event.target.value)}
-                    placeholder="gpt-4o-mini"
-                  />
+                  <ModelSelect id="agent-fallback-model" value={fallbackModel} onChange={setFallbackModel} fallback />
                   <p className="text-xs text-muted-foreground">Used when the primary model fails or times out.</p>
                 </div>
                 <div className="space-y-2">
@@ -835,27 +910,86 @@ function CreateAgentDialog({
                   <Input id="agent-voice" value={voice} onChange={(event) => setVoice(event.target.value)} placeholder="Aoede" />
                   <p className="text-xs text-muted-foreground">Used for live calls when the call agent is enabled.</p>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">Reply sessions</p>
-                    <p className="text-xs text-muted-foreground">
-                      The WhatsApp accounts this agent answers on. Pick several if the company runs more than one
-                      number; leave it empty to build the agent for the voice side only.
-                    </p>
+                {agentKind === "chat" ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">Reply sessions</p>
+                      <p className="text-xs text-muted-foreground">
+                        The WhatsApp accounts this agent answers on. Pick one or more numbers.
+                      </p>
+                    </div>
+                    <AgentSessionsPicker
+                      value={chatSessions}
+                      options={sessions.map((name) => {
+                        const owner = agents.find((other) => readAgentSessions(other.settings).includes(name))
+                        return { name, owner: owner?.name ?? null }
+                      })}
+                      onToggle={(name) =>
+                        setChatSessions((current) =>
+                          current.includes(name) ? current.filter((item) => item !== name) : [...current, name],
+                        )
+                      }
+                    />
                   </div>
-                  <AgentSessionsPicker
-                    value={chatSessions}
-                    options={sessions.map((name) => {
-                      const owner = agents.find((other) => readAgentSessions(other.settings).includes(name))
-                      return { name, owner: owner?.name ?? null }
-                    })}
-                    onToggle={(name) =>
-                      setChatSessions((current) =>
-                        current.includes(name) ? current.filter((item) => item !== name) : [...current, name],
-                      )
-                    }
-                  />
-                </div>
+                ) : (
+                  <div className="grid gap-3 rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="new-call-session">Call session</Label>
+                      <Select
+                        value={callConfig.session || "__none__"}
+                        onValueChange={(value) =>
+                          setCallConfig({ ...callConfig, session: value === "__none__" ? "" : value })
+                        }
+                      >
+                        <SelectTrigger id="new-call-session" className="w-full">
+                          <SelectValue placeholder="Choose a session" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">Choose a session</SelectItem>
+                          {sessions.map((name) => (
+                            <SelectItem key={name} value={name}>{name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="new-call-provider">Provider</Label>
+                      <Select
+                        value={callConfig.provider}
+                        onValueChange={(value) =>
+                          setCallConfig({ ...callConfig, provider: value as AgentCallConfig["provider"] })
+                        }
+                      >
+                        <SelectTrigger id="new-call-provider" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="fish">Fish Audio</SelectItem>
+                          <SelectItem value="elevenlabs">ElevenLabs</SelectItem>
+                          <SelectItem value="google">Google</SelectItem>
+                          <SelectItem value="openai-compatible">OpenAI-compatible</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label htmlFor="new-call-agent-id">Call agent ID</Label>
+                      <Input
+                        id="new-call-agent-id"
+                        value={callConfig.agentId}
+                        onChange={(event) => setCallConfig({ ...callConfig, agentId: event.target.value })}
+                        placeholder="Fish Audio agent ID or ElevenLabs agent ID"
+                      />
+                    </div>
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label htmlFor="new-call-model">Call model</Label>
+                      <ModelSelect
+                        id="new-call-model"
+                        value={callConfig.model}
+                        onChange={(value) => setCallConfig({ ...callConfig, model: value })}
+                      />
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2">
                   <div>
                     <p className="text-sm font-medium">Ask for a review before the conversation closes</p>
@@ -1195,6 +1329,13 @@ function AgentDetailDialog({
   const [mcpEnabled, setMcpEnabled] = useState(false)
   const [mcpSession, setMcpSession] = useState("")
   const [chatSessions, setChatSessions] = useState<string[]>([])
+  const [callConfig, setCallConfig] = useState<AgentCallConfig>({
+    enabled: false,
+    session: "",
+    agentId: "",
+    provider: "fish",
+    model: "",
+  })
   const [handoff, setHandoff] = useState<HandoffDraft>({
     enabled: false,
     session: "",
@@ -1245,6 +1386,7 @@ function AgentDetailDialog({
         setMcpEnabled(mcpConfig.enabled)
         setMcpSession(mcpConfig.session ?? "")
         setChatSessions(readAgentSessions(agent.settings))
+        setCallConfig(readAgentCall(agent.settings))
         setAgentKey(null)
         setAgentKeyMeta({
           hasApiKey: mcpConfig.hasApiKey === true,
@@ -1289,6 +1431,42 @@ function AgentDetailDialog({
       onChanged()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save the model settings")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveCall = async () => {
+    if (!agent) return
+    const conflict = agents.find(
+      (other) =>
+        other.id !== agent.id &&
+        readAgentCall(other.settings).enabled &&
+        readAgentCall(other.settings).session === callConfig.session.trim() &&
+        callConfig.session.trim(),
+    )
+    if (conflict) {
+      toast.error(`${conflict.name} already answers calls on ${callConfig.session}`)
+      return
+    }
+    setSaving(true)
+    try {
+      await agentApi.update(agent.id, {
+        settings: {
+          ...agent.settings,
+          call: {
+            enabled: Boolean(callConfig.session.trim() && callConfig.agentId.trim()),
+            session: callConfig.session.trim(),
+            agentId: callConfig.agentId.trim(),
+            provider: callConfig.provider,
+            model: callConfig.model.trim(),
+          },
+        },
+      })
+      toast.success("Call agent settings saved")
+      onChanged()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save the call agent")
     } finally {
       setSaving(false)
     }
@@ -1592,9 +1770,11 @@ function AgentDetailDialog({
                   )}
                 </div>
                 <DialogDescription>
-                  {agent?.model || "Default model"}
-                  {agent?.fallbackModel ? ` · fallback ${agent.fallbackModel}` : ""}
-                  {agent?.voice ? ` · ${agent.voice}` : ""}
+                  {chatSessions.length === 0
+                    ? callConfig.session
+                      ? `Call agent · ${callConfig.session}${callConfig.agentId ? ` · ${callConfig.agentId}` : ""}`
+                      : "Call agent · not linked"
+                    : `${agent?.model || "Default model"}${agent?.fallbackModel ? ` · fallback ${agent.fallbackModel}` : ""}${agent?.voice ? ` · ${agent.voice}` : ""}`}
                 </DialogDescription>
               </div>
               {agent && (
@@ -1667,16 +1847,16 @@ function AgentDetailDialog({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="detail-model">Primary model</Label>
-                    <Input id="detail-model" value={model} onChange={(event) => setModel(event.target.value)} placeholder="gemini-3.8-flash" />
+                    <ModelSelect id="detail-model" value={model} onChange={setModel} />
                     <p className="text-xs text-muted-foreground">Leave blank to use the platform default.</p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="detail-fallback-model">Fallback model</Label>
-                    <Input
+                    <ModelSelect
                       id="detail-fallback-model"
                       value={fallbackModel}
-                      onChange={(event) => setFallbackModel(event.target.value)}
-                      placeholder="gpt-4o-mini"
+                      onChange={setFallbackModel}
+                      fallback
                     />
                     <p className="text-xs text-muted-foreground">Used when the primary model fails or times out.</p>
                   </div>
@@ -1684,6 +1864,82 @@ function AgentDetailDialog({
                 <div className="flex justify-end">
                   <Button onClick={saveModel} disabled={saving}>{saving ? "Saving…" : "Save models"}</Button>
                 </div>
+
+                {chatSessions.length === 0 && (
+                  <div className="space-y-4 rounded-2xl border border-border/70 bg-muted/20 p-4">
+                    <div>
+                      <p className="text-sm font-medium">Call agent</p>
+                      <p className="text-xs text-muted-foreground">
+                        This agent has no reply sessions, so it is a call agent. Link it to one WhatsApp session and enter the provider's agent ID.
+                      </p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="call-provider">Provider</Label>
+                        <Select
+                          value={callConfig.provider}
+                          onValueChange={(value) =>
+                            setCallConfig({ ...callConfig, provider: value as AgentCallConfig["provider"] })
+                          }
+                        >
+                          <SelectTrigger id="call-provider" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="fish">Fish Audio</SelectItem>
+                            <SelectItem value="elevenlabs">ElevenLabs</SelectItem>
+                            <SelectItem value="google">Google</SelectItem>
+                            <SelectItem value="openai-compatible">OpenAI-compatible</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="call-session">Call session</Label>
+                        <Select
+                          value={callConfig.session || "__none__"}
+                          onValueChange={(value) =>
+                            setCallConfig({ ...callConfig, session: value === "__none__" ? "" : value })
+                          }
+                        >
+                          <SelectTrigger id="call-session" className="w-full">
+                            <SelectValue placeholder="Choose a session" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">Not linked</SelectItem>
+                            {sessionOptions.map((name) => (
+                              <SelectItem key={name} value={name}>{name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2 sm:col-span-2">
+                        <Label htmlFor="call-agent-id">Call agent ID</Label>
+                        <Input
+                          id="call-agent-id"
+                          value={callConfig.agentId}
+                          onChange={(event) => setCallConfig({ ...callConfig, agentId: event.target.value })}
+                          placeholder="Fish Audio agent ID or ElevenLabs agent ID"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          This is the hosted agent that answers calls. It is separate from the model used by chat.
+                        </p>
+                      </div>
+                      <div className="space-y-2 sm:col-span-2">
+                        <Label htmlFor="call-model">Call model</Label>
+                        <ModelSelect
+                          id="call-model"
+                          value={callConfig.model}
+                          onChange={(value) => setCallConfig({ ...callConfig, model: value })}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-end">
+                      <Button onClick={saveCall} disabled={saving}>
+                        {saving ? "Saving…" : "Save call agent"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </TabsContent>
 
               <TabsContent value="skills" className="mt-0 grid gap-5 lg:grid-cols-[1fr_1.1fr]">
@@ -2058,6 +2314,8 @@ export function AgentsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const [createKind, setCreateKind] = useState<"chat" | "call">("chat")
+  const [agentView, setAgentView] = useState<"chat" | "call">("chat")
   const [modelSettingsOpen, setModelSettingsOpen] = useState(false)
   const [voiceCallOpen, setVoiceCallOpen] = useState(false)
   const [externalMcpOpen, setExternalMcpOpen] = useState(false)
@@ -2153,6 +2411,55 @@ export function AgentsPage() {
   }, [])
 
   const activeCount = useMemo(() => agents.filter((agent) => agent.status === "active").length, [agents])
+  const chatAgents = useMemo(
+    () => agents.filter((agent) => readAgentSessions(agent.settings).length > 0),
+    [agents],
+  )
+  const callAgents = useMemo(
+    () => agents.filter((agent) => readAgentSessions(agent.settings).length === 0),
+    [agents],
+  )
+
+  const renderAgentList = (list: Agent[], emptyTitle: string, emptyDescription: string, kind: "chat" | "call") => {
+    if (error) {
+      return <ErrorState title="Could not load agents" description={error} onRetry={() => void load()} />
+    }
+    if (loading) {
+      return (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((item) => (
+            <Card key={item} className="h-48 animate-pulse border-border/70 bg-card/50" />
+          ))}
+        </div>
+      )
+    }
+    if (list.length === 0) {
+      return (
+        <EmptyState
+          icon={<Bot className="size-7" />}
+          title={emptyTitle}
+          description={emptyDescription}
+          action={
+            <Button
+              onClick={() => {
+                setCreateKind(kind)
+                setCreateOpen(true)
+              }}
+            >
+              <Plus className="size-4" /> Create an agent
+            </Button>
+          }
+        />
+      )
+    }
+    return (
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {list.map((agent) => (
+          <AgentCard key={agent.id} agent={agent} onOpen={openAgent} />
+        ))}
+      </div>
+    )
+  }
 
   return (
     <PageLayout
@@ -2174,8 +2481,22 @@ export function AgentsPage() {
               External MCP
             </Button>
           </div>
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="size-4" /> New agent
+          <Button
+            variant="outline"
+            onClick={() => {
+              setCreateKind("call")
+              setCreateOpen(true)
+            }}
+          >
+            <Plus className="size-4" /> New call agent
+          </Button>
+          <Button
+            onClick={() => {
+              setCreateKind("chat")
+              setCreateOpen(true)
+            }}
+          >
+            <Plus className="size-4" /> New chat agent
           </Button>
         </div>
       }
@@ -2194,8 +2515,8 @@ export function AgentsPage() {
         </div>
 
         <SectionHeading
-          title="Your agents"
-          description="Each agent shares its profile, prompt, skills, and knowledge across chat and voice."
+          title="Chat and call agents"
+          description="Chat agents answer WhatsApp messages. Call agents are linked to a call session and a provider-side agent ID."
           action={
             <Button variant="ghost" size="sm" onClick={() => void load()} disabled={loading}>
               <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> Refresh
@@ -2203,31 +2524,37 @@ export function AgentsPage() {
           }
         />
 
-        {error ? (
-          <ErrorState title="Could not load agents" description={error} onRetry={() => void load()} />
-        ) : loading ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {[0, 1, 2].map((item) => (
-              <Card key={item} className="h-48 animate-pulse border-border/70 bg-card/50" />
-            ))}
-          </div>
-        ) : agents.length === 0 ? (
-          <EmptyState
-            icon={<Bot className="size-7" />}
-            title="No agents yet"
-            description="Create your first agent, then attach skills and knowledge before it starts answering."
-            action={<Button onClick={() => setCreateOpen(true)}><Plus className="size-4" /> Create an agent</Button>}
-          />
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {agents.map((agent) => (
-              <AgentCard key={agent.id} agent={agent} onOpen={openAgent} />
-            ))}
-          </div>
-        )}
+        <Tabs value={agentView} onValueChange={(value) => setAgentView(value as "chat" | "call")}>
+          <TabsList>
+            <TabsTrigger value="chat">Chat agents ({chatAgents.length})</TabsTrigger>
+            <TabsTrigger value="call">Call agents ({callAgents.length})</TabsTrigger>
+          </TabsList>
+          <TabsContent value="chat" className="mt-4">
+            {renderAgentList(
+              chatAgents,
+              "No chat agents yet",
+              "Create an agent and choose at least one reply session to make it a chat agent.",
+              "chat",
+            )}
+          </TabsContent>
+          <TabsContent value="call" className="mt-4">
+            {renderAgentList(
+              callAgents,
+              "No call agents yet",
+              "Create a call agent, then link it to a WhatsApp session and enter its hosted agent ID.",
+              "call",
+            )}
+          </TabsContent>
+        </Tabs>
       </div>
 
-      <CreateAgentDialog open={createOpen} agents={agents} onOpenChange={setCreateOpen} onCreated={() => void load()} />
+      <CreateAgentDialog
+        open={createOpen}
+        agents={agents}
+        initialKind={createKind}
+        onOpenChange={setCreateOpen}
+        onCreated={() => void load()}
+      />
       <ModelSettingsDialog open={modelSettingsOpen} onOpenChange={setModelSettingsOpen} onSaved={() => void load()} />
       <VoiceCallModelDialog open={voiceCallOpen} onOpenChange={setVoiceCallOpen} />
       <ExternalMcpServersDialog

@@ -76,23 +76,37 @@ function startRuntime(script: string) {
 }
 
 /**
- * The Fish agent id is a provider-side setting, not a model name. Read it from
- * the call model role first so the dashboard controls which hosted agent
- * answers; fall back to FISH_AGENT_ID for existing deployments.
+ * The provider-side agent id is selected per WhatsApp session in the dashboard.
+ * Try the session call-agent record first, then the older global call role, and
+ * finally FISH_AGENT_ID for deployments that only use environment variables.
  */
 async function configuredFishAgentId(): Promise<string> {
   if (!env.apiKey) return env.fishAgentId;
   try {
-    const response = await fetch(`${env.bunwaUrl}/api/agents/models/roles/call`, {
+    const sessionResponse = await fetch(
+      `${env.bunwaUrl}/api/agents/call-agents/${encodeURIComponent(env.session)}`,
+      { headers: { 'X-Api-Key': env.apiKey } },
+    );
+    if (sessionResponse.ok) {
+      const sessionBody = (await sessionResponse.json()) as {
+        config?: { agentId?: unknown } | null;
+      };
+      const value = sessionBody?.config?.agentId;
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+
+    const roleResponse = await fetch(`${env.bunwaUrl}/api/agents/models/roles/call`, {
       headers: { 'X-Api-Key': env.apiKey },
     });
-    if (!response.ok) return env.fishAgentId;
-    const body = (await response.json()) as { settings?: { agentId?: unknown } };
-    const value = body?.settings?.agentId;
-    return typeof value === 'string' && value.trim() ? value.trim() : env.fishAgentId;
+    if (roleResponse.ok) {
+      const roleBody = (await roleResponse.json()) as { settings?: { agentId?: unknown } };
+      const value = roleBody?.settings?.agentId;
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
   } catch {
-    return env.fishAgentId;
+    // fall through to the environment default
   }
+  return env.fishAgentId;
 }
 
 async function activeCall(): Promise<any | null> {

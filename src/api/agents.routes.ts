@@ -324,6 +324,38 @@ export function createAgentsRouter(): Hono {
     },
   );
 
+  /**
+   * Resolve the call agent linked to one WhatsApp session. Call agents are
+   * ordinary agent records with `settings.call`; keeping the lookup here means
+   * the call runtime does not need to scan or duplicate agent storage.
+   */
+  router.get(
+    '/call-agents/:session',
+    policiesMiddleware(CanServer(Action.Retrieve)),
+    async (c) => {
+      const session = c.req.param('session');
+      const agents = await agentService.listAgents();
+      const match = agents.find((agent) => {
+        const call = agent.settings?.call;
+        if (!call || typeof call !== 'object' || Array.isArray(call)) return false;
+        const record = call as Record<string, unknown>;
+        return record.enabled !== false && record.session === session;
+      });
+      if (!match) return c.json({ config: null });
+      const call = (match.settings.call ?? {}) as Record<string, unknown>;
+      return c.json({
+        config: {
+          agentId: typeof call.agentId === 'string' ? call.agentId : '',
+          provider: typeof call.provider === 'string' ? call.provider : 'fish',
+          model: typeof call.model === 'string' ? call.model : '',
+          session,
+          bunwaAgentId: match.id,
+          agentName: match.name,
+        },
+      });
+    },
+  );
+
   router.get(
     '/',
     policiesMiddleware(CanServer(Action.Retrieve)),

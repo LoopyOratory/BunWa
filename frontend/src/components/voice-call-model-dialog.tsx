@@ -36,7 +36,6 @@ import {
 const ROLES: Array<{ value: ModelRole; label: string }> = [
   { value: "chat", label: "Chat model" },
   { value: "voice", label: "Voice model" },
-  { value: "call", label: "Call model" },
   { value: "vision", label: "Vision model" },
 ]
 
@@ -135,7 +134,7 @@ export function VoiceCallModelDialog({
         <DialogHeader>
           <DialogTitle>Model roles</DialogTitle>
           <DialogDescription>
-            Configure the chat, voice, call, and vision models, plus the fallback BunWa should use when the primary fails. The chat model is what answers inbound WhatsApp messages.
+            Configure the chat, voice, and vision models, plus the fallback BunWa should use when the primary fails. Call agents are configured separately on the Call agents tab.
           </DialogDescription>
         </DialogHeader>
 
@@ -212,20 +211,6 @@ export function VoiceCallModelDialog({
                     placeholder={primaryChoice?.model || "s2.1-pro"}
                   />
                 </div>
-                {role === "call" && (
-                  <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="voice-agent-id">Call agent ID</Label>
-                    <Input
-                      id="voice-agent-id"
-                      value={settings.agentId ?? ""}
-                      onChange={(event) => setSettings({ ...settings, agentId: event.target.value })}
-                      placeholder="Fish Audio agent ID (or ElevenLabs agent ID)"
-                    />
-                    <p className="text-xs leading-5 text-muted-foreground">
-                      This is the hosted agent that answers calls. The model above is only its speech model.
-                    </p>
-                  </div>
-                )}
               </div>
             </section>
 
