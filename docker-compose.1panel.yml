@@ -73,6 +73,17 @@ services:
     image: loopyoratory/bunwa:${BUNWA_TAG:-sha-88fd947}
     env_file:
       - .env
+    # Keep the headful Chrome path explicit. 1Panel may preserve an old
+    # container Command from before the Chrome image was introduced; without
+    # xvfb-run, Puppeteer fails with "Missing X server".
+    command:
+      - xvfb-run
+      - -a
+      - --server-args=-screen 0 1440x900x24
+      - bun
+      - run
+      - --no-orphans
+      - src/main.ts
     environment:
       # Compose refuses to start when BUNWA_API_KEY is unset or empty in .env.
       BUNWA_API_KEY: ${BUNWA_API_KEY:?set BUNWA_API_KEY in .env}
