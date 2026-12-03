@@ -18,6 +18,7 @@ import {
   WAState,
 } from 'whatsapp-web.js';
 import * as wwebjsRuntime from 'whatsapp-web.js';
+import { ensureHeadfulDisplay } from './display';
 import { WebJSCallController, CallInfo, StartCallOptions, CallAudioChunk } from './calls.webjs';
 import { TtlCache } from '../../../utils/ttl-cache';
 import { Subject } from 'rxjs';
@@ -393,6 +394,16 @@ export class WhatsappSessionWebJs extends WhatsappSession {
     }
 
     const pairWithPhoneNumber = (this.sessionConfig as any)?.webjs?.pairWithPhoneNumber;
+    const headless = process.env.WEBJS_HEADLESS !== '0';
+    if (!headless) {
+      // whatsapp-web.js launches Chrome inside initialize(). Start Xvfb first
+      // so this works even when the container command does not use xvfb-run.
+      await ensureHeadfulDisplay();
+      this.logger.info(
+        { display: process.env.DISPLAY },
+        'Headful display ready for whatsapp-web.js',
+      );
+    }
     this.client = new Client({
       // Starting in code mode is required: requesting a code after the QR
       // flow has begun leaves the socket rotating QR refs and WhatsApp
@@ -417,7 +428,7 @@ export class WhatsappSessionWebJs extends WhatsappSession {
           }
         : {}),
       puppeteer: {
-        headless: process.env.WEBJS_HEADLESS === '0' ? false : true,
+        headless,
         args: puppeteerArgs,
         // Puppeteer's headless defaults include --mute-audio, which silences
         // WhatsApp's remote call audio before it reaches wa_out.
