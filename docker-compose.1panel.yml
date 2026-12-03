@@ -29,23 +29,33 @@
 #     same tag on amd64 and arm64 hosts.
 #
 # Setup:
-#   cp .env.example .env    # set BUNWA_API_KEY (and BUNWA_ALLOW_NO_AUTH=false)
+#   cp .env.example .env
+#   # In .env, set at minimum:
+#   #   BUNWA_API_KEY=<random secret>
+#   #   BUNWA_ALLOW_NO_AUTH=false
+#   #   BUNWA_DASHBOARD_USERNAME=admin
+#   #   BUNWA_DASHBOARD_PASSWORD=<strong secret>
+#   #   BUNWA_KEY_ENCRYPTION_SECRET=<a different random secret>
+#   #   BUNWA_BASE_URL=https://your-bunwa-host
+#   #   BUNWA_CORS_ORIGIN=https://your-bunwa-host
+#   #   BUNWA_ENABLE_HSTS=true          # only when HTTPS is working
+#   #   TRUSTED_PROXIES=127.0.0.1       # for the local 1Panel proxy/tunnel
 #   docker compose -f docker-compose.1panel.yml up -d
 #
 # Moving versions:
-#   The default tag is sha-ffd06de, a concrete immutable build of commit
-#   ffd06de published on 2026-10-02, not the moving latest tag. To move
+#   The default tag is sha-931f1e8, a concrete immutable build of commit
+#   931f1e8 published on 2026-12-03, not the moving latest tag. To move
 #   versions deliberately, set BUNWA_TAG in the project .env and run:
 #     docker compose pull && docker compose up -d
-#   Other tags that exist today: sha-67fb1c4 (2026-10-02) and sha-5284212
-#   (2026-10-02) pin those commits. main and latest move with the main branch,
-#   so do not pin them in production. Release tags (1.2.3, 1.2) are published
-#   by CI only when a v* git tag is pushed; use one of those once it exists.
+#   Other immutable sha-* tags are available from the registry. main and latest
+#   move with the main branch, so do not pin them in production. Release tags
+#   (1.2.3, 1.2) are published by CI only when a v* git tag is pushed; use one
+#   of those once it exists.
 
 services:
   bunwa:
     # Published image; select the tag with BUNWA_TAG instead of editing here.
-    image: loopyoratory/bunwa:${BUNWA_TAG:-sha-ffd06de}
+    image: loopyoratory/bunwa:${BUNWA_TAG:-sha-931f1e8}
     env_file:
       - .env
     environment:
@@ -65,7 +75,8 @@ services:
       # label.
       # WhatsApp auth state, session index and per-session SQLite stores.
       - bunwa-sessions:/app/.sessions
-      # audit.db, sending-limits.db and export/import artifacts.
+      # audit.db, sending-limits.db, the agent database and export/import
+      # artifacts.
       - bunwa-data:/app/data
       # Downloaded media (about 180 s lifetime). Named so that recreating the
       # container does not orphan an anonymous volume on every deploy.
@@ -111,6 +122,12 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
+    logging:
+      # Keep logs bounded on a 1Panel host.
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
     deploy:
       resources:
         limits:
