@@ -1,50 +1,48 @@
-import {
-  AudioLines,
-  Bot,
-  Braces,
-  Brain,
-  Code2,
-  Cpu,
-  Fish,
-  Globe2,
-  Route,
-  SlidersHorizontal,
-  Sparkles,
-  Terminal,
-  Zap,
-} from "lucide-react"
+import { SlidersHorizontal } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-const ICONS: Record<string, { Icon: typeof Sparkles; tone: string }> = {
-  openai: { Icon: Sparkles, tone: "bg-emerald-400/15 text-emerald-300" },
-  anthropic: { Icon: Brain, tone: "bg-orange-400/15 text-orange-300" },
-  google: { Icon: Globe2, tone: "bg-sky-400/15 text-sky-300" },
-  deepseek: { Icon: Braces, tone: "bg-indigo-400/15 text-indigo-300" },
-  commandcode: { Icon: Terminal, tone: "bg-fuchsia-400/15 text-fuchsia-300" },
-  "opencode-go": { Icon: Code2, tone: "bg-teal-400/15 text-teal-300" },
-  "opencode-zen": { Icon: Code2, tone: "bg-teal-400/15 text-teal-300" },
-  mimo: { Icon: Cpu, tone: "bg-amber-400/15 text-amber-300" },
-  openrouter: { Icon: Route, tone: "bg-cyan-400/15 text-cyan-300" },
-  groq: { Icon: Zap, tone: "bg-yellow-400/15 text-yellow-300" },
-  fish: { Icon: Fish, tone: "bg-cyan-400/15 text-cyan-300" },
-  elevenlabs: { Icon: AudioLines, tone: "bg-violet-400/15 text-violet-300" },
-  custom: { Icon: SlidersHorizontal, tone: "bg-muted text-muted-foreground" },
+type Logo = { src: string; invert?: boolean }
+
+/**
+ * Real provider marks. The tile is fixed per provider; the label, base URL and
+ * model next to it remain editable in the form.
+ */
+const LOGOS: Record<string, Logo> = {
+  openai: { src: "/provider-logos/openai.svg", invert: true },
+  anthropic: { src: "/provider-logos/anthropic.svg", invert: true },
+  google: { src: "/provider-logos/googlegemini.svg" },
+  deepseek: { src: "/provider-logos/deepseek.svg" },
+  commandcode: { src: "/provider-logos/commandcode.svg", invert: true },
+  "opencode-go": { src: "/provider-logos/opencode.png" },
+  "opencode-zen": { src: "/provider-logos/opencode.png" },
+  mimo: { src: "/provider-logos/xiaomi.svg" },
+  openrouter: { src: "/provider-logos/openrouter.svg" },
+  groq: { src: "/provider-logos/groq.svg" },
+  fish: { src: "/provider-logos/fishaudio.svg" },
+  elevenlabs: { src: "/provider-logos/elevenlabs.svg", invert: true },
 }
 
 export function ProviderIcon({ id, className }: { id: string; className?: string }) {
-  const entry = ICONS[id] ?? { Icon: Bot, tone: "bg-muted text-muted-foreground" }
-  const Icon = entry.Icon
+  const logo = LOGOS[id]
   return (
     <span
       className={cn(
-        "inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-white/5",
-        entry.tone,
+        "inline-flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/10 bg-white/5",
         className,
       )}
       aria-hidden
     >
-      <Icon className="size-3.5" />
+      {logo ? (
+        <img
+          src={logo.src}
+          alt=""
+          className={cn("size-4 object-contain", logo.invert && "invert")}
+          loading="lazy"
+        />
+      ) : (
+        <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+      )}
     </span>
   )
 }

@@ -24,7 +24,6 @@ export function ProviderSelect({
       }}
     >
       <SelectTrigger id={id} className="w-full gap-2">
-        <ProviderIcon id={value} />
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
