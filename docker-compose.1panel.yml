@@ -80,9 +80,10 @@ services:
       # read-only root filesystem and in the tmpfs mounted below.
       WHATSAPP_FILES_FOLDER: /tmp/whatsapp-files
       # WEBJS: the WhatsApp Web version cache and Chrome's HOME must be on a
-      # writable volume/tmpfs. Without these, WEBJS fails with
-      # EROFS: mkdir '/app/.wwebjs_cache'.
-      WWEBJS_CACHE_DIR: /app/data/wwebjs-cache
+      # writable tmpfs. Use /tmp so a read-only root filesystem cannot make
+      # WEBJS fail with EROFS. The runtime also falls back automatically if a
+      # configured cache path is unwritable.
+      WWEBJS_CACHE_DIR: /tmp/wwebjs-cache
       HOME: /tmp
     ports:
       # Localhost only: point the 1Panel reverse proxy here and enable HTTPS.

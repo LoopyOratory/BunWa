@@ -9,6 +9,7 @@
  */
 
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import {
   Client,
@@ -121,6 +122,32 @@ const WWEBJS_CACHE_DIR = path.resolve(
 );
 
 /**
+ * WEBJS caches a pinned WhatsApp Web HTML file. In a read-only container the
+ * configured directory can point at an unwritable mount, so prefer it only
+ * when it is usable and fall back to the OS temp dir otherwise. Returning null
+ * lets the caller boot with the live WhatsApp Web build instead of dying at
+ * startup with EROFS/EACCES.
+ */
+function writableWebVersionCacheDir(): string | null {
+  try {
+    fs.mkdirSync(WWEBJS_CACHE_DIR, { recursive: true });
+    fs.accessSync(WWEBJS_CACHE_DIR, fs.constants.W_OK);
+    return WWEBJS_CACHE_DIR;
+  } catch {
+    // Ignore and try the temp fallback.
+  }
+
+  const fallback = path.join(os.tmpdir(), 'wwebjs-cache');
+  try {
+    fs.mkdirSync(fallback, { recursive: true });
+    fs.accessSync(fallback, fs.constants.W_OK);
+    return fallback;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Chrome keeps a service-worker copy of the WhatsApp Web app inside the
  * profile. After a long session that copy can silently upgrade to the live
  * build, and on the next start the service worker serves it *instead of* the
@@ -147,15 +174,18 @@ async function purgeWebBuildCaches(sessionDir: string, logger: any): Promise<voi
  * (caller then boots without pinning — degraded, but not fatal).
  */
 async function ensureWebVersionCache(version: string): Promise<string | null> {
-  const file = path.join(WWEBJS_CACHE_DIR, `${version}.html`);
+  const cacheDir = writableWebVersionCacheDir();
+  if (!cacheDir) return null;
+
+  const file = path.join(cacheDir, `${version}.html`);
   try {
     const stat = await fs.promises.stat(file);
-    if (stat.size > 100_000) return WWEBJS_CACHE_DIR;
+    if (stat.size > 100_000) return cacheDir;
   } catch {
     // not cached yet
   }
 
-  await fs.promises.mkdir(WWEBJS_CACHE_DIR, { recursive: true });
+  await fs.promises.mkdir(cacheDir, { recursive: true });
 
   // The wppconnect archive publishes both plain and `-alpha` file names
   // depending on the build channel.
@@ -169,7 +199,7 @@ async function ensureWebVersionCache(version: string): Promise<string | null> {
       const html = await res.text();
       if (html.length < 100_000) continue;
       await fs.promises.writeFile(file, html);
-      return WWEBJS_CACHE_DIR;
+      return cacheDir;
     } catch {
       // try the next candidate name
     }
