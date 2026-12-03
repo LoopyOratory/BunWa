@@ -77,6 +77,11 @@ services:
       # Downloaded media is ephemeral (about 180 s lifetime); keep it off the
       # read-only root filesystem and in the tmpfs mounted below.
       WHATSAPP_FILES_FOLDER: /tmp/whatsapp-files
+      # WEBJS: the WhatsApp Web version cache and Chrome's HOME must be on a
+      # writable volume/tmpfs. Without these, WEBJS fails with
+      # EROFS: mkdir '/app/.wwebjs_cache'.
+      WWEBJS_CACHE_DIR: /app/data/wwebjs-cache
+      HOME: /tmp
     ports:
       # Localhost only: point the 1Panel reverse proxy here and enable HTTPS.
       - "127.0.0.1:${BUNWA_PORT:-3000}:3000"

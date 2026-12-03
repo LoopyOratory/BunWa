@@ -54,6 +54,14 @@ RUN set -eux; \
 ENV CHROME_PATH=/usr/bin/google-chrome
 ENV WEBJS_HEADLESS=0
 
+# Chrome and its helper scripts write into $HOME. The runtime root filesystem
+# is read-only, so point HOME at the writable tmpfs instead of /home/bunwa.
+ENV HOME=/tmp
+
+# The WhatsApp Web version cache must live on a writable volume. The source
+# default now uses BUNWA_STORAGE_DIR, but pin it explicitly for clarity.
+ENV WWEBJS_CACHE_DIR=/app/data/wwebjs-cache
+
 USER bunwa
 
 # xvfb-run provides the display a headful Chrome needs. WEBJS calls also need

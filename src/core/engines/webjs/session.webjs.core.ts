@@ -116,7 +116,8 @@ const WEBJS_SESSIONS_DIR = path.join(process.cwd(), '.sessions', 'webjs');
 // ---------------------------------------------------------------------------
 const WWEBJS_PINNED_VERSION = '2.3000.1055802486';
 const WWEBJS_CACHE_DIR = path.resolve(
-  process.env.WWEBJS_CACHE_DIR || path.join(process.cwd(), '.wwebjs_cache'),
+  process.env.WWEBJS_CACHE_DIR ||
+    path.join(process.env.BUNWA_STORAGE_DIR || './data', 'wwebjs-cache'),
 );
 
 /**
