@@ -1,0 +1,62 @@
+# BunWa + Google Chrome — WEBJS deployment image
+#
+# Extends the published BunWa runtime with a browser. The default image is
+# deliberately slim and has no Chrome, so a WEBJS session cannot start from it.
+#
+# Build (from the repository root):
+#   docker build -f Dockerfile.chrome -t bunwa:chrome .
+#
+# The CI workflow builds this file after the normal image and publishes:
+#   loopyoratory/bunwa:chrome
+#   loopyoratory/bunwa:sha-<commit>-chrome
+#
+# Google Chrome is installed on amd64. On arm64 the build falls back to
+# Debian's Chromium package because Google does not publish a Linux arm64
+# Chrome build. Chromium may not support every WhatsApp calling codec, so use
+# amd64 for production calling.
+
+ARG BASE_IMAGE=loopyoratory/bunwa:latest
+FROM ${BASE_IMAGE}
+
+USER root
+
+ARG TARGETARCH
+
+# Chrome's shared libraries, a display for headful WebJS, and xauth for
+# xvfb-run. Google Chrome's Debian package brings the rest of its runtime
+# dependencies with it.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        fonts-liberation \
+        gnupg \
+        xauth \
+        xvfb; \
+    if [ "${TARGETARCH:-amd64}" = "arm64" ]; then \
+        apt-get install -y --no-install-recommends chromium; \
+        ln -sf /usr/bin/chromium /usr/bin/google-chrome; \
+    else \
+        install -d -m 0755 /etc/apt/keyrings; \
+        curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+            | gpg --dearmor -o /etc/apt/keyrings/google-chrome.gpg; \
+        echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main' \
+            > /etc/apt/sources.list.d/google-chrome.list; \
+        apt-get update; \
+        apt-get install -y --no-install-recommends google-chrome-stable; \
+        ln -sf /usr/bin/google-chrome-stable /usr/bin/google-chrome; \
+    fi; \
+    rm -rf /var/lib/apt/lists/*
+
+# The same explicit path is used by BunWa's WEBJS pre-flight check and by
+# Puppeteer when it launches the browser.
+ENV CHROME_PATH=/usr/bin/google-chrome
+ENV WEBJS_HEADLESS=0
+
+USER bunwa
+
+# xvfb-run provides the display a headful Chrome needs. WEBJS calls also need
+# host audio routing (PulseAudio/virtual sinks); this image prepares Chrome and
+# the display, not the audio graph.
+CMD ["xvfb-run", "-a", "--server-args=-screen 0 1440x900x24", "bun", "run", "--no-orphans", "src/main.ts"]
