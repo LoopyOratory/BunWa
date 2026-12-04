@@ -346,8 +346,7 @@ export function createAgentsRouter(): Hono {
       return c.json({
         config: {
           agentId: typeof call.agentId === 'string' ? call.agentId : '',
-          provider: typeof call.provider === 'string' ? call.provider : 'fish',
-          model: typeof call.model === 'string' ? call.model : '',
+          baseUrl: typeof call.baseUrl === 'string' ? call.baseUrl : '',
           session,
           bunwaAgentId: match.id,
           agentName: match.name,

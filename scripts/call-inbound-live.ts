@@ -28,6 +28,7 @@ const env = {
   geminiKey: process.env.GEMINI_API_KEY || '',
   fishKey: process.env.FISH_API_KEY || '',
   fishAgentId: process.env.FISH_AGENT_ID || '76d8826773b24aecbaec1a6796f8f5e5',
+  fishBaseUrl: (process.env.FISH_BASE_URL || 'https://api.fish.audio').replace(/\/+$/, ''),
   provider: process.env.BUNWA_CALL_PROVIDER || 'fish',
   fallback: process.env.BUNWA_CALL_FALLBACK !== '0',
   model: process.env.GEMINI_LIVE_MODEL || 'gemini-3.8-live',
@@ -69,6 +70,7 @@ function startRuntime(script: string) {
       PULSE_SERVER: env.pulseServer,
       FISH_API_KEY: env.fishKey,
       FISH_AGENT_ID: env.fishAgentId,
+      FISH_BASE_URL: env.fishBaseUrl,
     },
     stdout: 'inherit',
     stderr: 'inherit',
@@ -80,8 +82,8 @@ function startRuntime(script: string) {
  * Try the session call-agent record first, then the older global call role, and
  * finally FISH_AGENT_ID for deployments that only use environment variables.
  */
-async function configuredFishAgentId(): Promise<string> {
-  if (!env.apiKey) return env.fishAgentId;
+async function configuredCallAgent(): Promise<{ agentId: string; baseUrl: string }> {
+  if (!env.apiKey) return { agentId: env.fishAgentId, baseUrl: env.fishBaseUrl };
   try {
     const sessionResponse = await fetch(
       `${env.bunwaUrl}/api/agents/call-agents/${encodeURIComponent(env.session)}`,
@@ -89,24 +91,44 @@ async function configuredFishAgentId(): Promise<string> {
     );
     if (sessionResponse.ok) {
       const sessionBody = (await sessionResponse.json()) as {
-        config?: { agentId?: unknown } | null;
+        config?: { agentId?: unknown; baseUrl?: unknown } | null;
       };
-      const value = sessionBody?.config?.agentId;
-      if (typeof value === 'string' && value.trim()) return value.trim();
+      const agentId = sessionBody?.config?.agentId;
+      const baseUrl = sessionBody?.config?.baseUrl;
+      if (typeof agentId === 'string' && agentId.trim()) {
+        return {
+          agentId: agentId.trim(),
+          baseUrl:
+            typeof baseUrl === 'string' && baseUrl.trim()
+              ? baseUrl.trim().replace(/\/+$/, '')
+              : env.fishBaseUrl,
+        };
+      }
     }
 
     const roleResponse = await fetch(`${env.bunwaUrl}/api/agents/models/roles/call`, {
       headers: { 'X-Api-Key': env.apiKey },
     });
     if (roleResponse.ok) {
-      const roleBody = (await roleResponse.json()) as { settings?: { agentId?: unknown } };
-      const value = roleBody?.settings?.agentId;
-      if (typeof value === 'string' && value.trim()) return value.trim();
+      const roleBody = (await roleResponse.json()) as {
+        settings?: { agentId?: unknown; baseUrl?: unknown };
+      };
+      const agentId = roleBody?.settings?.agentId;
+      const baseUrl = roleBody?.settings?.baseUrl;
+      if (typeof agentId === 'string' && agentId.trim()) {
+        return {
+          agentId: agentId.trim(),
+          baseUrl:
+            typeof baseUrl === 'string' && baseUrl.trim()
+              ? baseUrl.trim().replace(/\/+$/, '')
+              : env.fishBaseUrl,
+        };
+      }
     }
   } catch {
     // fall through to the environment default
   }
-  return env.fishAgentId;
+  return { agentId: env.fishAgentId, baseUrl: env.fishBaseUrl };
 }
 
 /** Call agents only run on WEBJS; BUNWEB exposes call events but no call engine. */
@@ -165,7 +187,9 @@ async function main(): Promise<void> {
   // Start the configured call agent against the accepted call.
   const runtime = callRuntimeScript(env.provider);
   if (runtime.provider === 'fish') {
-    env.fishAgentId = await configuredFishAgentId();
+    const configured = await configuredCallAgent();
+    env.fishAgentId = configured.agentId;
+    env.fishBaseUrl = configured.baseUrl;
   }
   console.log(`starting ${runtime.label} call agent`);
   const primary = startRuntime(runtime.script);

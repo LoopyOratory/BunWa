@@ -539,8 +539,7 @@ function CreateAgentDialog({
     enabled: false,
     session: "",
     agentId: "",
-    provider: "fish",
-    model: "",
+    baseUrl: "https://api.fish.audio",
   })
   const [name, setName] = useState("")
   const [model, setModel] = useState("")
@@ -584,7 +583,7 @@ function CreateAgentDialog({
     queueMicrotask(() => {
       setStep("Basics")
       setAgentKind(initialKind)
-      setCallConfig({ enabled: false, session: "", agentId: "", provider: "fish", model: "" })
+      setCallConfig({ enabled: false, session: "", agentId: "", baseUrl: "https://api.fish.audio" })
       setName("")
       setModel("")
       setFallbackModel("")
@@ -776,8 +775,7 @@ function CreateAgentDialog({
                   enabled: true,
                   session: callConfig.session.trim(),
                   agentId: callConfig.agentId.trim(),
-                  provider: callConfig.provider,
-                  model: callConfig.model.trim(),
+                  baseUrl: callConfig.baseUrl.trim(),
                 },
               }
             : {}),
@@ -906,21 +904,25 @@ function CreateAgentDialog({
                   <Label htmlFor="agent-name">Agent name</Label>
                   <Input id="agent-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Vei’s Support" />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="agent-model">Model</Label>
-                  <ModelSelect id="agent-model" value={model} onChange={setModel} />
-                  <p className="text-xs text-muted-foreground">Leave blank to use the platform default.</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="agent-fallback-model">Fallback model</Label>
-                  <ModelSelect id="agent-fallback-model" value={fallbackModel} onChange={setFallbackModel} fallback />
-                  <p className="text-xs text-muted-foreground">Used when the primary model fails or times out.</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="agent-voice">Voice</Label>
-                  <Input id="agent-voice" value={voice} onChange={(event) => setVoice(event.target.value)} placeholder="Aoede" />
-                  <p className="text-xs text-muted-foreground">Used for live calls when the call agent is enabled.</p>
-                </div>
+                {agentKind === "chat" && (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="agent-model">Model</Label>
+                      <ModelSelect id="agent-model" value={model} onChange={setModel} />
+                      <p className="text-xs text-muted-foreground">Leave blank to use the platform default.</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="agent-fallback-model">Fallback model</Label>
+                      <ModelSelect id="agent-fallback-model" value={fallbackModel} onChange={setFallbackModel} fallback />
+                      <p className="text-xs text-muted-foreground">Used when the primary model fails or times out.</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="agent-voice">Voice</Label>
+                      <Input id="agent-voice" value={voice} onChange={(event) => setVoice(event.target.value)} placeholder="Aoede" />
+                      <p className="text-xs text-muted-foreground">Used for live calls when the call agent is enabled.</p>
+                    </div>
+                  </>
+                )}
                 {agentKind === "chat" ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2">
                     <div className="min-w-0">
@@ -964,23 +966,13 @@ function CreateAgentDialog({
                       </Select>
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="new-call-provider">Provider</Label>
-                      <Select
-                        value={callConfig.provider}
-                        onValueChange={(value) =>
-                          setCallConfig({ ...callConfig, provider: value as AgentCallConfig["provider"] })
-                        }
-                      >
-                        <SelectTrigger id="new-call-provider" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="fish">Fish Audio</SelectItem>
-                          <SelectItem value="elevenlabs">ElevenLabs</SelectItem>
-                          <SelectItem value="google">Google</SelectItem>
-                          <SelectItem value="openai-compatible">OpenAI-compatible</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Label htmlFor="new-call-base-url">Base URL</Label>
+                      <Input
+                        id="new-call-base-url"
+                        value={callConfig.baseUrl}
+                        onChange={(event) => setCallConfig({ ...callConfig, baseUrl: event.target.value })}
+                        placeholder="https://api.fish.audio"
+                      />
                     </div>
                     <div className="space-y-2 sm:col-span-2">
                       <Label htmlFor="new-call-agent-id">Call agent ID</Label>
@@ -988,18 +980,10 @@ function CreateAgentDialog({
                         id="new-call-agent-id"
                         value={callConfig.agentId}
                         onChange={(event) => setCallConfig({ ...callConfig, agentId: event.target.value })}
-                        placeholder="Fish Audio agent ID or ElevenLabs agent ID"
-                      />
-                    </div>
-                    <div className="space-y-2 sm:col-span-2">
-                      <Label htmlFor="new-call-model">Call model</Label>
-                      <ModelSelect
-                        id="new-call-model"
-                        value={callConfig.model}
-                        onChange={(value) => setCallConfig({ ...callConfig, model: value })}
+                        placeholder="Hosted agent ID from Fish, ElevenLabs or Google"
                       />
                       <p className="text-xs text-muted-foreground">
-                        Call agents are available only for WEBJS sessions. BUNWEB cannot answer WhatsApp calls.
+                        The prompt, voice, model and tools are configured in the provider console. Call agents are available only for WEBJS sessions.
                       </p>
                     </div>
                   </div>
@@ -1347,8 +1331,7 @@ function AgentDetailDialog({
     enabled: false,
     session: "",
     agentId: "",
-    provider: "fish",
-    model: "",
+    baseUrl: "https://api.fish.audio",
   })
   const [handoff, setHandoff] = useState<HandoffDraft>({
     enabled: false,
@@ -1374,6 +1357,7 @@ function AgentDetailDialog({
     createdAt: string | null
   }>({ hasApiKey: false, canRevealKey: false, prefix: null, createdAt: null })
   const [agentKeyBusy, setAgentKeyBusy] = useState(false)
+  const isCallAgent = agent ? readAgentSessions(agent.settings).length === 0 : false
 
   useEffect(() => {
     if (!agent) return
@@ -1483,8 +1467,7 @@ function AgentDetailDialog({
             enabled: Boolean(callConfig.session.trim() && callConfig.agentId.trim()),
             session: callConfig.session.trim(),
             agentId: callConfig.agentId.trim(),
-            provider: callConfig.provider,
-            model: callConfig.model.trim(),
+            baseUrl: callConfig.baseUrl.trim(),
           },
         },
       })
@@ -1795,7 +1778,7 @@ function AgentDetailDialog({
                   )}
                 </div>
                 <DialogDescription>
-                  {chatSessions.length === 0
+                  {isCallAgent
                     ? callConfig.session
                       ? `Call agent · ${callConfig.session}${callConfig.agentId ? ` · ${callConfig.agentId}` : ""}`
                       : "Call agent · not linked"
@@ -1869,55 +1852,40 @@ function AgentDetailDialog({
               </TabsContent>
 
               <TabsContent value="model" className="mt-0 space-y-4">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="detail-model">Primary model</Label>
-                    <ModelSelect id="detail-model" value={model} onChange={setModel} />
-                    <p className="text-xs text-muted-foreground">Leave blank to use the platform default.</p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="detail-fallback-model">Fallback model</Label>
-                    <ModelSelect
-                      id="detail-fallback-model"
-                      value={fallbackModel}
-                      onChange={setFallbackModel}
-                      fallback
-                    />
-                    <p className="text-xs text-muted-foreground">Used when the primary model fails or times out.</p>
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <Button onClick={saveModel} disabled={saving}>{saving ? "Saving…" : "Save models"}</Button>
-                </div>
+                {!isCallAgent && (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="detail-model">Primary model</Label>
+                        <ModelSelect id="detail-model" value={model} onChange={setModel} />
+                        <p className="text-xs text-muted-foreground">Leave blank to use the platform default.</p>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="detail-fallback-model">Fallback model</Label>
+                        <ModelSelect
+                          id="detail-fallback-model"
+                          value={fallbackModel}
+                          onChange={setFallbackModel}
+                          fallback
+                        />
+                        <p className="text-xs text-muted-foreground">Used when the primary model fails or times out.</p>
+                      </div>
+                    </div>
+                    <div className="flex justify-end">
+                      <Button onClick={saveModel} disabled={saving}>{saving ? "Saving…" : "Save models"}</Button>
+                    </div>
+                  </>
+                )}
 
-                {chatSessions.length === 0 && (
+                {isCallAgent && (
                   <div className="space-y-4 rounded-2xl border border-border/70 bg-muted/20 p-4">
                     <div>
                       <p className="text-sm font-medium">Call agent</p>
                       <p className="text-xs text-muted-foreground">
-                        This agent has no reply sessions, so it is a call agent. Link it to one WEBJS session and enter the provider's agent ID. Call agents are not available to BUNWEB sessions.
+                        Call agents are configured at Fish Audio, ElevenLabs or Google. BunWa only needs the base URL and the hosted agent ID.
                       </p>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-2">
-                        <Label htmlFor="call-provider">Provider</Label>
-                        <Select
-                          value={callConfig.provider}
-                          onValueChange={(value) =>
-                            setCallConfig({ ...callConfig, provider: value as AgentCallConfig["provider"] })
-                          }
-                        >
-                          <SelectTrigger id="call-provider" className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="fish">Fish Audio</SelectItem>
-                            <SelectItem value="elevenlabs">ElevenLabs</SelectItem>
-                            <SelectItem value="google">Google</SelectItem>
-                            <SelectItem value="openai-compatible">OpenAI-compatible</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
                       <div className="space-y-2">
                         <Label htmlFor="call-session">Call session</Label>
                         <Select
@@ -1937,25 +1905,26 @@ function AgentDetailDialog({
                           </SelectContent>
                         </Select>
                       </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="call-base-url">Base URL</Label>
+                        <Input
+                          id="call-base-url"
+                          value={callConfig.baseUrl}
+                          onChange={(event) => setCallConfig({ ...callConfig, baseUrl: event.target.value })}
+                          placeholder="https://api.fish.audio"
+                        />
+                      </div>
                       <div className="space-y-2 sm:col-span-2">
                         <Label htmlFor="call-agent-id">Call agent ID</Label>
                         <Input
                           id="call-agent-id"
                           value={callConfig.agentId}
                           onChange={(event) => setCallConfig({ ...callConfig, agentId: event.target.value })}
-                          placeholder="Fish Audio agent ID or ElevenLabs agent ID"
+                          placeholder="Hosted agent ID from Fish, ElevenLabs or Google"
                         />
                         <p className="text-xs text-muted-foreground">
-                          This is the hosted agent that answers calls. It is separate from the model used by chat. Only WEBJS sessions can answer WhatsApp calls.
+                          The prompt, voice, model and tools are configured in the provider console. Only WEBJS sessions can answer WhatsApp calls.
                         </p>
-                      </div>
-                      <div className="space-y-2 sm:col-span-2">
-                        <Label htmlFor="call-model">Call model</Label>
-                        <ModelSelect
-                          id="call-model"
-                          value={callConfig.model}
-                          onChange={(value) => setCallConfig({ ...callConfig, model: value })}
-                        />
                       </div>
                     </div>
                     <div className="flex justify-end">

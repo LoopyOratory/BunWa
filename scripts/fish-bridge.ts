@@ -35,6 +35,7 @@ const env = {
   bunwaAgentId: Bun.env.BUNWA_AGENT_ID || '',
   fishKey: Bun.env.FISH_API_KEY || '',
   agentId: Bun.env.FISH_AGENT_ID || '76d8826773b24aecbaec1a6796f8f5e5',
+  fishBaseUrl: (Bun.env.FISH_BASE_URL || 'https://api.fish.audio').replace(/\/+$/, ''),
   sink: Bun.env.BUNWA_CALL_AUDIO_SINK || 'wa_tts',
   callAudioSource: Bun.env.BUNWA_CALL_AUDIO_SOURCE || '',
   pacat: Bun.env.PACAT_PATH || '/opt/data/pulse/usr/bin/pacat',
@@ -190,7 +191,7 @@ export class FishBridge {
   private latencyReported = false;
 
   async start(): Promise<void> {
-    const response = await fetch('https://api.fish.audio/v1/agent/sessions', {
+    const response = await fetch(`${env.fishBaseUrl}/v1/agent/sessions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.fishKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -309,7 +310,7 @@ export class FishBridge {
     const task = this.freeSpeechQueue.then(async () => {
       if (this.stopping) return;
       const started = Date.now();
-      const res = await fetch('https://api.fish.audio/v1/tts', {
+      const res = await fetch(`${env.fishBaseUrl}/v1/tts`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${env.fishKey}`,
@@ -532,7 +533,7 @@ export class FishBridge {
     if (this.room) await this.room.disconnect().catch(() => {});
     await dispose().catch(() => {});
     if (this.sessionId && env.fishKey) {
-      await fetch(`https://api.fish.audio/v1/agent/sessions/${this.sessionId}/end`, {
+      await fetch(`${env.fishBaseUrl}/v1/agent/sessions/${this.sessionId}/end`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.fishKey}` },
       }).catch(() => {});
