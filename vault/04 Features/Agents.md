@@ -8,6 +8,39 @@ BunWa agents are the shared brain for WhatsApp chat and live calls. One agent ow
 - analytics events — conversation starts, closes, conversions, reviews
 - a user profile — durable facts about the person on the other end
 
+## Quick setup
+
+Two facts decide whether an agent can answer at all: a WhatsApp session must be
+working, and the `chat` model role must be callable. `GET /api/agents/setup`
+reports both and never returns a key:
+
+```json
+{
+  "ready": false,
+  "checks": [
+    { "id": "session", "ok": true, "detail": "1 working session" },
+    { "id": "chatModel", "ok": false, "detail": "No chat model role configured",
+      "fix": { "label": "Set the chat model", "href": "/agents" } }
+  ],
+  "sessions": ["vivita"]
+}
+```
+
+`POST /api/agents` takes a quick form — `{ name, purpose, sessions?, template? }`.
+It composes the prompt from the purpose (or from a starter listed by
+`GET /api/agents/templates`: support, sales, faq, booking), binds the sessions,
+creates the agent **active**, and returns `{ agent, handoff, next }`. With no
+session named it uses the only working session; with several it asks which. It
+answers **422** with the checks when setup is not ready, so an agent that cannot
+speak is never created. The older shape (`prompt`, `model`, `settings`) is
+unchanged and still accepted.
+
+An agent with sessions is created active; only an unbound agent stays a draft.
+**Pause stops the chat runtime** — a paused agent keeps its bindings but neither
+subscribes nor answers until it is resumed. A draft that is bound still answers
+(the draft label predates the binding switch), which is why new bound agents are
+created active instead.
+
 ## Storage
 
 The agent store runs on Postgres or SQLite through the same SQL layer:
