@@ -2,9 +2,7 @@ import 'reflect-metadata';
 import { describe, it, expect, beforeAll } from 'bun:test';
 import { Hono } from 'hono';
 import { container } from 'tsyringe';
-import { mkdtempSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
+import { Database } from 'bun:sqlite';
 import { createApiRouter } from '../api';
 import { AuditService } from '../core/audit/audit.service';
 import { SessionManager } from '../core/manager.core';
@@ -25,7 +23,7 @@ describe('Sessions API', () => {
     // never touches the real ./data/audit.db.
     container.registerInstance(
       AuditService,
-      new AuditService(mkdtempSync(join(tmpdir(), 'bunwa-audit-'))),
+      new AuditService(new Database(':memory:')),
     );
 
     // Without an explicit instance tsyringe constructs a fresh SessionManager
@@ -122,7 +120,7 @@ describe('Sessions API name filter', () => {
   beforeAll(async () => {
     container.registerInstance(
       AuditService,
-      new AuditService(mkdtempSync(join(tmpdir(), 'bunwa-audit-'))),
+      new AuditService(new Database(':memory:')),
     );
     app = new Hono();
     app.route('/', createApiRouter());

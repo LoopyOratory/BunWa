@@ -3,9 +3,6 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { Hono } from 'hono';
 import { container } from 'tsyringe';
-import { mkdtempSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
 import { BunSqliteClient, SqlAgentStore } from '../core/agent/agent.sql';
 import { AgentService, agentService, setAgentStoreForTests } from '../core/agent/agent.service';
 import { createAgentsActivityStreamRouter, createAgentsRouter } from '../api/agents.routes';
@@ -165,7 +162,7 @@ describe('agent live engagement', () => {
     // The auth middleware resolves these through tsyringe; without shared
     // instances a request 500s before reaching the route (same fix as
     // sessions.test.ts, bound to a temp dir so the real audit DB is untouched).
-    container.registerInstance(AuditService, new AuditService(mkdtempSync(join(tmpdir(), 'bunwa-audit-'))));
+    container.registerInstance(AuditService, new AuditService(new Database(':memory:')));
     container.registerInstance(WhatsappConfigService, new WhatsappConfigService());
     container.registerInstance(SessionManager, new SessionManager(container.resolve(WhatsappConfigService)));
     const { service, agent, store } = await makeServiceWithActiveAgent();

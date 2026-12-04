@@ -2,9 +2,7 @@ import 'reflect-metadata';
 import { describe, it, expect, beforeAll } from 'bun:test';
 import { Hono } from 'hono';
 import { container } from 'tsyringe';
-import { mkdtempSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
+import { Database } from 'bun:sqlite';
 import { createApiRouter } from '../api';
 import { AuditService } from '../core/audit/audit.service';
 
@@ -25,7 +23,7 @@ describe('API Key Authentication', () => {
     // Same fix as sessions.test.ts / webhook-delivery.test.ts.
     container.registerInstance(
       AuditService,
-      new AuditService(mkdtempSync(join(tmpdir(), 'bunwa-audit-'))),
+      new AuditService(new Database(':memory:')),
     );
 
     app = new Hono();

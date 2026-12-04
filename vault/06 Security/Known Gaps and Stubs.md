@@ -2,7 +2,7 @@
 type: note
 section: security
 tags: [bunwa, gap, reference]
-updated: 2026-11-24
+updated: 2026-12-04
 source: whole-repo audit (see each row)
 status: gap
 ---
@@ -253,6 +253,26 @@ A full drill against a running server (real API key, auth enforced, a copy of th
 | Templates list returns a bare array and create/update return the row, not `{ template }`. | Documented shape; clients must not assume a wrapper. |
 
 Verified working end to end: agent create/update, wizard (six steps, prompt builder, skills, review), skills CRUD, knowledge ingest + vector search + RAG in the reply, effective prompt with profile, profiles (facts, extract-ready, summary, segments, prompt context), conversations + transcript, analytics (per agent and dashboard), live engagement, events, model roles + probe, tools preview (Fish/Google/MCP adapters), attachments (TXT, PDF, DOCX path, image through the vision model), external MCP server (register, refresh, namespaced tools, call, delete), agent MCP keys and allowlist isolation, templates, webhooks (delivery + HMAC absent without a secret), sessions lifecycle and the not-ready 422, STT (Whisper 429 -> Gemini transcript in 2 s), TTS (Fish free model), and the Fish call bridge both ways (caller speech transcribed, agent audio returned, 1588 ms first response).
+
+## 0.8 Open after the 2026-12-02 QA and UI/API audits
+
+The two dated audit logs were retired from `docs/`; everything they left unresolved is kept here.
+Their fixed findings (WEBJS document direction, knowledge-search relevance, prompt-injection
+boundaries, session file permissions, call supervision, dependency upgrade) are in git history and
+[[Fix History]].
+
+| Finding | Status |
+|---|---|
+| `callpeer` has no inbound auto-answer watcher; only `personal` runs one. | Open |
+| Attachment resolution logs "timed out" even after a successful resolution — a timer is not cleared. Cosmetic but noisy. | Open |
+| Real-phone document test and a long-call/reconnect test are still outstanding. `scripts/call-supervisor.ts` restarts an exited agent but cannot rescue a hung live socket. | Open |
+| No automated contract test against the published OpenAPI document. The route-coverage drift test fails on an undocumented route, but does not validate request/response shapes. | Open |
+| `Idempotency-Key` storage is process-local: a retry after a restart can send twice. A durable key store belongs behind the shared database for multi-instance deployments. | Open |
+| No automated axe/visual-regression/e2e suite; the UI audit was CDP + computed-style evidence, not a permanent gate. | Open |
+| Mobile chat controls were not part of the touch audit and may still be under 44 px (see also 0.7). | Open |
+| Plaintext WhatsApp session files (owner-only since 0.5), unofficial engines, prompt-injection defense-in-depth, and no MFA/key-rotation drill remain app-level security gaps. TLS is handled by the hosting layer. | Accepted / open |
+| Runtime env vars are `BUNWA_*` and webhook headers `X-BUNWA-*`; a deployment still using the old prefix or verifying `X-WAHA-*` must update. | Migration note |
+| 9 dependency advisories remain (4 high, 5 moderate), mostly Puppeteer's browser-download tooling and a Zod 3 copy pinned by Chromium Bidi. Direct Zod/Hono are current. | Tracked |
 
 ## Related
 

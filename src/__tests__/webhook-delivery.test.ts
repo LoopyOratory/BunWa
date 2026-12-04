@@ -86,14 +86,12 @@ import { WebhookDelivery, retryDelay } from '../core/webhook-delivery';
 import { WhatsappConfigService } from '../config.service';
 import { container as tsyringeContainer } from 'tsyringe';
 import { AuditService } from '../core/audit/audit.service';
-import { mkdtempSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
+import { Database } from 'bun:sqlite';
 
-// Register a real AuditService bound to an isolated temp dir so container.resolve()
+// Register a real AuditService on an in-memory database so container.resolve()
 // inside WebhookDelivery doesn't hit tsyringe auto-injection ("TypeInfo not known for Object")
 if (!tsyringeContainer.isRegistered(AuditService)) {
-  tsyringeContainer.registerInstance(AuditService, new AuditService(mkdtempSync(join(tmpdir(), 'bunwa-audit-'))));
+  tsyringeContainer.registerInstance(AuditService, new AuditService(new Database(':memory:')));
 }
 
 const mockConfigService = {

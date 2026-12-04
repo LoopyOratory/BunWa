@@ -1,8 +1,6 @@
 import 'reflect-metadata';
 import { describe, it, expect, beforeEach } from 'bun:test';
-import { mkdtempSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
+import { Database } from 'bun:sqlite';
 import { container } from 'tsyringe';
 import { AuditService, AuditAction } from '../core/audit/audit.service';
 import { auditToolCall, isToolAllowed } from '../mcp/mcp.server';
@@ -32,8 +30,7 @@ function toolNamed(name: string): ToolDescriptor {
 
 describe('MCP auditing', () => {
   beforeEach(() => {
-    const dir = mkdtempSync(join(tmpdir(), 'bunwa-audit-'));
-    container.registerInstance(AuditService, new AuditService(dir));
+    container.registerInstance(AuditService, new AuditService(new Database(':memory:')));
     audit = container.resolve(AuditService);
   });
 
