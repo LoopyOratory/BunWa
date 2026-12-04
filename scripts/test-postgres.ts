@@ -14,6 +14,7 @@
  */
 import 'reflect-metadata';
 import { PostgresStorage } from '../src/core/engines/bunweb/store/postgres/PostgresStorage';
+import { sessionSchemaName } from '../src/core/engines/bunweb/store/postgres/session-schema';
 import { PostgresTemplateRepository } from '../src/core/templates/postgres/PostgresTemplateRepository';
 import { makePostgresKnex } from '../src/core/db/knex-postgres';
 
@@ -46,7 +47,10 @@ const assert = (cond: unknown, msg: string) => {
 };
 
 const JID = '111@s.whatsapp.net';
-const storage = new PostgresStorage(url);
+// Every BUNWEB store lives in a per-session schema now; the smoke test gets
+// its own, created by init() and dropped again at the end.
+const SCHEMA = sessionSchemaName('smoke');
+const storage = new PostgresStorage(url, SCHEMA);
 const templates = new PostgresTemplateRepository(url);
 const sql = makePostgresKnex(url);
 
@@ -55,7 +59,7 @@ console.log(`\nBunWa — PostgreSQL store smoke test\n  target: ${url.replace(/\
 // ---------------------------------------------------------------- schema
 await attempt('schema: init() creates every store table', async () => {
   await storage.init();
-  const res: any = await sql.raw(`select tablename from pg_tables where schemaname = 'public'`);
+  const res: any = await sql.raw(`select tablename from pg_tables where schemaname = ?`, [SCHEMA]);
   const names: string[] = (res.rows ?? res).map((r: any) => r.tablename);
   for (const t of ['contacts', 'chats', 'groups', 'messages', 'labels', 'labelAssociations', 'lid_map']) {
     assert(names.includes(t), `table ${t} missing (have: ${names.join(', ')})`);
@@ -208,6 +212,7 @@ await attempt('cleanup + pool close', async () => {
   await storage.close();
   await templates.close();
   await sql.destroy();
+  await PostgresStorage.dropSessionSchema(url, SCHEMA);
 });
 
 console.log(`\n${pass} passed, ${fail} failed\n`);
