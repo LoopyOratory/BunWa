@@ -3,33 +3,40 @@ import '../common/env-alias';
 // file's imports resolve, so env vars set here take effect on module-level
 // consts computed from them (e.g. manager.core.ts's getSessionsDir()).
 //
-// Points session storage at an isolated temp directory instead of this
-// project's real .sessions/ — without this, any test that resolves
-// SessionManager directly (bypassing restoreSessions(), so its in-memory
-// state starts empty) will overwrite the real .sessions-index.json with its
-// own incomplete state on the first upsert()/delete(), silently wiping the
-// config of any real, already-paired session sharing this machine.
+// Storage is ALWAYS isolated for the suite, never "only when unset": Bun
+// auto-loads .env before this preload, so a developer's local Postgres URL
+// and session directory would otherwise be adopted by every test. That is
+// not hypothetical — with a .env present the suite overwrote the dev
+// session index and dropped two paired sessions from it.
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-if (!process.env.BUNWA_LOCAL_STORE_BASE_DIR) {
-  process.env.BUNWA_LOCAL_STORE_BASE_DIR = mkdtempSync(join(tmpdir(), 'bunwa-test-sessions-'));
-}
+const root = mkdtempSync(join(tmpdir(), 'bunwa-test-'));
 
-// Internal SQLite files (audit, sending limits, templates) default to ./data.
-// Without this the suite appends hundreds of fake session_started/
-// session_deleted rows to the deployment's real audit.db and the dashboard's
-// audit page is unreadable after a test run.
-if (!process.env.BUNWA_STORAGE_DIR) {
-  process.env.BUNWA_STORAGE_DIR = mkdtempSync(join(tmpdir(), 'bunwa-test-storage-'));
-}
+// Any test that resolves SessionManager directly starts with empty in-memory
+// state and writes its own view of the index on the first upsert()/delete().
+// In a temp directory that harms nothing.
+process.env.BUNWA_LOCAL_STORE_BASE_DIR = join(root, 'sessions');
 
-// Agent data too: a test that reads the stt/vision/chat role must not inherit
-// whatever this machine has configured in the deployment's agent store.
-if (!process.env.BUNWA_AGENT_DB_PATH) {
-  process.env.BUNWA_AGENT_DB_PATH = join(mkdtempSync(join(tmpdir(), 'bunwa-test-agent-')), 'bunwa-agent.sqlite');
-}
+// Internal SQLite files (audit, sending limits, templates): fake session and
+// template rows must never land in a real store.
+process.env.BUNWA_STORAGE_DIR = join(root, 'data');
+
+// Agent data: a test that reads the stt/vision/chat role must not inherit
+// whatever this machine has configured.
+process.env.BUNWA_AGENT_DB_PATH = join(root, 'agent', 'bunwa-agent.sqlite');
+
+// Media written by a test must not land in a real files folder.
+process.env.WHATSAPP_FILES_FOLDER = join(root, 'files');
+
+// The suite runs on SQLite. A test that exercises Postgres opts in itself
+// after this preload (the PGlite conformance suite, the guarded integration
+// test), so a .env driver never sends the whole suite to a live database.
+process.env.BUNWA_DATABASE_DRIVER = 'sqlite';
+delete process.env.BUNWA_DATABASE_URL;
+delete process.env.WHATSAPP_SESSIONS_POSTGRESQL_URL;
+delete process.env.WHATSAPP_SESSIONS_POSTGRESQL_SCHEMA;
 
 // Keyless access is opt-in in production (common/auth-policy.ts). The route
 // tests exercise handlers without credentials, so the suite opts in here; tests
