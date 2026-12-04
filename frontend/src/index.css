@@ -76,8 +76,10 @@ body { -webkit-font-smoothing: antialiased; }
    Scrolling cards use translucent gradients only, which is cheap.
    ═══════════════════════════════════════════════════════════════════ */
 :root {
-    /* BunWa green: calm mint background, forest ink, fresh green accent. */
-    --background: #f0fdf4;
+    /* BunWa green: calm mint background, forest ink, fresh green accent.
+       Light surfaces need real edges: a mint-on-mint hairline measured 1.08:1
+       and white cards sat 1.02:1 off the page, so nothing had an outline. */
+    --background: #e6f6ee;
     --foreground: #052e16;
     --card: #ffffff;
     --card-foreground: #052e16;
@@ -86,7 +88,7 @@ body { -webkit-font-smoothing: antialiased; }
        popovers, selects, dialogs, tooltips). Never translucent: text over a
        busy backdrop must stay readable. */
     --surface-overlay: #ffffff;
-    --surface-overlay-border: #d1fae5;
+    --surface-overlay-border: #9ed3b8;
     --popover-foreground: #052e16;
     --primary: #15803d;
     --primary-foreground: #ffffff;
@@ -94,15 +96,17 @@ body { -webkit-font-smoothing: antialiased; }
     --primary-strong: #166534;
     /* Deepest button stop. White text on it = 8.7:1 (AA/AAA). */
     --primary-deep: #14532d;
-    --secondary: #dcfce7;
+    --secondary: #86efac;
     --secondary-foreground: #14532d;
-    --muted: #f0fdf4;
+    --muted: #eef9f3;
     --muted-foreground: #166534;
-    --accent: #bbf7d0;
+    --accent: #6ee7b7;
     --accent-foreground: #052e16;
     --destructive: #dc2626;
-    --border: #d1fae5;
-    --input: #d1fae5;
+    /* Two line strengths: --input clears the 3:1 WCAG bar for form fields
+       and interactive boundaries; --border is the softer card/table edge. */
+    --border: #9ed3b8;
+    --input: #5f9f7d;
     --ring: #16a34a;
     --chart-1: #16a34a;
     --chart-2: #2f7fbf;
@@ -121,9 +125,9 @@ body { -webkit-font-smoothing: antialiased; }
     --sidebar-foreground: #052e16;
     --sidebar-primary: #15803d;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #dcfce7;
+    --sidebar-accent: #86efac;
     --sidebar-accent-foreground: #14532d;
-    --sidebar-border: #d1fae5;
+    --sidebar-border: #9ed3b8;
     --sidebar-ring: #16a34a;
     --sidebar-active-bg: color-mix(in oklab, var(--primary) 18%, transparent);
     --sidebar-active-fg: #166534;
@@ -758,13 +762,14 @@ body { -webkit-font-smoothing: antialiased; }
    GLASS SURFACES — one material, three densities
    ═══════════════════════════════════════════════════════════ */
 
-/* Cards and panels. Translucent gradient fill + gradient hairline that
-   brightens toward the top-left light source + inner top highlight. */
+/* Cards and panels. The day theme uses an opaque card with a real green
+   hairline: a translucent white fill measured 1.02:1 off the mint page, so
+   cards had no edge. Night keeps its translucent gradient. */
 .glass-card {
     border: 1px solid transparent;
     background:
-        linear-gradient(160deg, var(--glass-a), var(--glass-b)) padding-box,
-        linear-gradient(150deg, var(--glass-line-a), rgb(255 255 255 / 0.28) 36%, var(--glass-line-b) 68%, var(--glass-line-c)) border-box;
+        linear-gradient(180deg, var(--card), var(--card)) padding-box,
+        linear-gradient(150deg, color-mix(in oklab, var(--border) 55%, #ffffff), var(--border) 55%, color-mix(in oklab, var(--border) 65%, #ffffff)) border-box;
     box-shadow: inset 0 1px 0 var(--glass-hl), var(--glass-shadow);
 }
 .dark .glass-card {
@@ -798,18 +803,19 @@ body { -webkit-font-smoothing: antialiased; }
     color: var(--popover-foreground);
 }
 
-/* Field material for inputs, textareas and select triggers. */
+/* Field material for inputs, textareas and select triggers. The day resting
+   state draws a --input line (3:1) so empty fields are findable on the page. */
 .glass-field {
     border: 1px solid transparent;
     background:
-        linear-gradient(180deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.5)) padding-box,
-        linear-gradient(180deg, rgb(255 255 255 / 0.9), color-mix(in oklab, var(--primary) 18%, transparent)) border-box;
+        linear-gradient(180deg, rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.86)) padding-box,
+        linear-gradient(180deg, color-mix(in oklab, var(--input) 75%, #ffffff), var(--input)) border-box;
     box-shadow: inset 0 1.5px 3px oklch(0.35 0.08 150 / 0.06);
 }
 .glass-field:hover {
     background:
-        linear-gradient(180deg, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.6)) padding-box,
-        linear-gradient(180deg, rgb(255 255 255 / 0.95), color-mix(in oklab, var(--primary) 34%, transparent)) border-box;
+        linear-gradient(180deg, #ffffff, rgb(255 255 255 / 0.94)) padding-box,
+        linear-gradient(180deg, color-mix(in oklab, var(--input) 55%, #ffffff), var(--input)) border-box;
 }
 .glass-field:focus-visible,
 .glass-field[data-state="open"] {

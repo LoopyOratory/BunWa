@@ -149,7 +149,7 @@ function AgentCard({ agent, onOpen }: { agent: Agent; onOpen: (agent: Agent) => 
             {call.agentId && <span className="truncate font-mono">{call.agentId}</span>}
           </div>
         )}
-        <p className="line-clamp-3 min-h-[3.75rem] text-sm text-muted-foreground">
+        <p className="line-clamp-2 min-h-[2.5rem] text-sm text-muted-foreground">
           {agent.prompt || "No prompt yet. Open the agent to build one."}
         </p>
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -879,7 +879,7 @@ function CreateAgentDialog({
                   <div>
                     <p className="text-sm font-medium">Agent type</p>
                     <p className="text-xs text-muted-foreground">
-                      Chat agents answer WhatsApp messages. Call agents are linked to a call session and a hosted agent ID.
+                      Chat agents answer WhatsApp. Call agents link a call session to a hosted agent.
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -929,7 +929,7 @@ function CreateAgentDialog({
                     <div className="min-w-0">
                       <p className="text-sm font-medium">Reply sessions</p>
                       <p className="text-xs text-muted-foreground">
-                        The WhatsApp accounts this agent answers on. Pick one or more numbers.
+                        The WhatsApp accounts this agent answers on.
                       </p>
                     </div>
                     <AgentSessionsPicker
@@ -984,7 +984,7 @@ function CreateAgentDialog({
                         placeholder="Hosted agent ID from Fish, ElevenLabs or Google"
                       />
                       <p className="text-xs text-muted-foreground">
-                        The prompt, voice, model and tools are configured in the provider console. Call agents are available only for WEBJS sessions.
+                        Configured at the provider. WEBJS sessions only.
                       </p>
                     </div>
                   </div>
@@ -992,7 +992,7 @@ function CreateAgentDialog({
                 <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2">
                   <div>
                     <p className="text-sm font-medium">Ask for a review before the conversation closes</p>
-                    <p className="text-xs text-muted-foreground">Sends a short rating prompt 10 seconds before the session ends. Can be toggled per conversation.</p>
+                    <p className="text-xs text-muted-foreground">Asks for a rating 10 seconds before the conversation closes.</p>
                   </div>
                   <Switch checked={reviewEnabled} onCheckedChange={setReviewEnabled} />
                 </div>
@@ -1031,7 +1031,7 @@ function CreateAgentDialog({
                       placeholder="You are…"
                     />
                     <p className="text-xs text-muted-foreground">
-                      This is the base prompt. Enabled skills are appended automatically when the agent runs.
+                      Base prompt. Enabled skills are appended at runtime.
                     </p>
                   </div>
                 )}
@@ -1056,7 +1056,7 @@ function CreateAgentDialog({
                       className="min-h-32"
                       placeholder="Ask for the order number, then check the order table…"
                     />
-                    <p className="text-xs text-muted-foreground">Be specific. This text is appended to the prompt when the skill is enabled.</p>
+                    <p className="text-xs text-muted-foreground">Appended to the prompt when the skill is enabled.</p>
                   </div>
                   <Button onClick={addSkill} className="w-full">
                     <Plus className="size-4" /> Add skill
@@ -1151,7 +1151,7 @@ function CreateAgentDialog({
                         onChange={(event) => setKnowledgeFile(event.target.files?.[0] ?? null)}
                       />
                       <p className="text-xs text-muted-foreground">
-                        PDF, DOCX, TXT, Markdown, CSV, or JSON · up to 10 MB. Scanned PDFs need OCR and are not supported yet.
+                        PDF, DOCX, TXT, MD, CSV or JSON · up to 10 MB. No scanned PDFs.
                       </p>
                       {knowledgeFile && (
                         <p className="text-xs text-muted-foreground">
@@ -1161,13 +1161,10 @@ function CreateAgentDialog({
                       )}
                     </div>
                   )}
-                  <Button onClick={addKnowledge} className="w-full">
-                    <Plus className="size-4" /> {knowledgeKind === "text" ? "Add text" : "Add document"}
-                  </Button>
-                  <p className="text-xs text-muted-foreground">
-                    After the agent is created, open its Knowledge tab to inspect every chunk the embedding model made.
-                  </p>
-                </div>
+                    <Button onClick={addKnowledge} className="w-full">
+                      <Plus className="size-4" /> {knowledgeKind === "text" ? "Add text" : "Add document"}
+                    </Button>
+                  </div>
                 <div className="space-y-2">
                   <SectionHeading title={`Knowledge (${knowledge.length})`} description="Sources attached to this agent." />
                   {knowledge.length === 0 ? (
@@ -1264,7 +1261,7 @@ function CreateAgentDialog({
                   <div className="space-y-3 rounded-2xl border border-border/70 p-4 text-sm">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Provider-side configuration</p>
                     <p className="text-muted-foreground">
-                      The prompt, voice, language, model and tools live in Fish Audio, ElevenLabs or Google. Nothing else is stored in BunWa.
+                      Everything but the link lives at the provider; BunWa stores only the link.
                     </p>
                     <div className="flex flex-wrap gap-x-6 gap-y-2">
                       <span><span className="text-muted-foreground">Call session:</span> {callConfig.session || "—"}</span>
@@ -1904,7 +1901,7 @@ function AgentDetailDialog({
                     <div>
                       <p className="text-sm font-medium">Call agent</p>
                       <p className="text-xs text-muted-foreground">
-                        Call agents are configured at Fish Audio, ElevenLabs or Google. BunWa only needs the base URL and the hosted agent ID.
+                        Configured at the provider; BunWa needs only the base URL and agent ID.
                       </p>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -1945,7 +1942,7 @@ function AgentDetailDialog({
                           placeholder="Hosted agent ID from Fish, ElevenLabs or Google"
                         />
                         <p className="text-xs text-muted-foreground">
-                          The prompt, voice, model and tools are configured in the provider console. Only WEBJS sessions can answer WhatsApp calls.
+                          Configured at the provider. Only WEBJS sessions can answer calls.
                         </p>
                       </div>
                     </div>
@@ -2028,7 +2025,7 @@ function AgentDetailDialog({
                     {knowledgeBusy ? "Chunking and embedding…" : knowledgeKind === "text" ? "Add text" : "Upload and index"}
                   </Button>
                   <p className="text-xs text-muted-foreground">
-                    The document is split into chunks, embedded with the built-in model, and stored in the vector index.
+                    Split into chunks and embedded locally.
                   </p>
                 </div>
                 <div className="space-y-2">
@@ -2104,8 +2101,7 @@ function AgentDetailDialog({
                     <div className="min-w-0">
                       <p className="text-sm font-semibold">Tools</p>
                       <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">
-                        Extra actions the live voice agent may call — send messages, read chats, start calls, or
-                        tools from your external MCP servers. Chat replies use Prompt, Skills and Knowledge instead.
+                        Actions the voice agent may call. Chat replies use Prompt, Skills and Knowledge.
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -2136,7 +2132,7 @@ function AgentDetailDialog({
                       </SelectContent>
                     </Select>
                     <p className="text-[11px] text-muted-foreground">
-                      Which WhatsApp account tool calls act through. Only used by tools that send or read messages.
+                      The WhatsApp account tool calls act through.
                     </p>
                   </div>
                 </div>
@@ -2156,8 +2152,7 @@ function AgentDetailDialog({
                         </Badge>
                       </div>
                       <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">
-                        Live agents use this key to call the tools selected below. Authentication uses a
-                        SHA-256 hash; an encrypted copy is available only to an authenticated admin.
+                        Live agents call tools with this key. Only the hash is stored for auth.
                       </p>
                       {agentKeyMeta.hasApiKey && (
                         <p className="mt-1 text-[11px] text-muted-foreground/70">
@@ -2236,8 +2231,7 @@ function AgentDetailDialog({
                   <div>
                     <p className="text-sm font-semibold">Give admins a place to take over</p>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      BunWa finds the group by its exact name and creates it if it is missing. The
-                      same group can receive handoffs for this agent across restarts.
+                      Finds the group by exact name and creates it if missing.
                     </p>
                   </div>
                 </div>
@@ -2260,7 +2254,7 @@ function AgentDetailDialog({
 
               <TabsContent value="analytics" className="mt-0 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-muted-foreground">A quick read. Open the full dashboard for trends, funnels, tools and knowledge gaps.</p>
+                  <p className="text-xs text-muted-foreground">A quick read — the full dashboard has trends and funnels.</p>
                   {agent && (
                     <Button variant="outline" size="sm" asChild>
                       <Link to={`/agent-analytics?agentId=${agent.id}`}>Open full analytics</Link>
