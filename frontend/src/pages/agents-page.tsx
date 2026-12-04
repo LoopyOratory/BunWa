@@ -82,6 +82,8 @@ type DraftSkill = { name: string; description: string; instructions: string; ena
 type DraftKnowledge = { name: string; kind: "text" | "file"; content: string; file?: File }
 
 const STEPS = ["Basics", "Prompt", "Skills", "Knowledge", "Tools", "Handoff", "Review"] as const
+/** A call agent is configured in Fish/ElevenLabs/Google; only basics + review apply. */
+const CALL_STEPS: readonly Step[] = ["Basics", "Review" as Step]
 type Step = (typeof STEPS)[number]
 
 /** Radix Select cannot use an empty value, so a sentinel marks "same account". */
@@ -94,10 +96,6 @@ function normalizeMcpSelection(selected: string[], tools: McpToolInfo[]) {
   )
   const normalized = selected.map((name) => byRemote.get(name) ?? name)
   return [...new Set(normalized)]
-}
-
-function stepIndex(step: Step) {
-  return STEPS.indexOf(step)
 }
 
 function StatusBadge({ status }: { status: Agent["status"] }) {
@@ -643,14 +641,16 @@ function CreateAgentDialog({
       .catch(() => toast.error("Could not load the prompt builder"))
   }, [open, initialKind])
 
+  const stepsForKind = agentKind === "call" ? CALL_STEPS : STEPS
+
   const goNext = () => {
-    const index = stepIndex(step)
-    if (index < STEPS.length - 1) setStep(STEPS[index + 1])
+    const index = stepsForKind.indexOf(step)
+    if (index < stepsForKind.length - 1) setStep(stepsForKind[index + 1])
   }
 
   const goBack = () => {
-    const index = stepIndex(step)
-    if (index > 0) setStep(STEPS[index - 1])
+    const index = stepsForKind.indexOf(step)
+    if (index > 0) setStep(stepsForKind[index - 1])
   }
 
   const sendAnswer = async () => {
@@ -758,10 +758,11 @@ function CreateAgentDialog({
       const fileKnowledge = knowledge.filter((source) => source.kind === "file" && source.file)
       const created = await agentApi.create({
         name: name.trim(),
-        prompt: prompt.trim(),
-        model: model.trim() || null,
-        fallbackModel: fallbackModel.trim() || null,
-        voice: voice.trim() || null,
+        // Call agents are configured at the provider; BunWa stores the link only.
+        prompt: agentKind === "call" ? "" : prompt.trim(),
+        model: agentKind === "call" ? null : model.trim() || null,
+        fallbackModel: agentKind === "call" ? null : fallbackModel.trim() || null,
+        voice: agentKind === "call" ? null : voice.trim() || null,
         settings: {
           reviewEnabled,
           chat: {
@@ -780,13 +781,13 @@ function CreateAgentDialog({
               }
             : {}),
           mcp: {
-            enabled: selectedMcpTools.length > 0,
-            allowedTools: selectedMcpTools,
+            enabled: agentKind === "chat" && selectedMcpTools.length > 0,
+            allowedTools: agentKind === "chat" ? selectedMcpTools : [],
             deniedTools: [],
             destructiveOps: false,
-            session: chatSessions[0] ?? null,
+            session: agentKind === "chat" ? (chatSessions[0] ?? null) : null,
           },
-          ...(handoff.enabled || handoff.admins.length > 0
+          ...(agentKind === "chat" && (handoff.enabled || handoff.admins.length > 0)
             ? {
                 handoff: {
                   enabled: handoff.enabled,
@@ -844,9 +845,9 @@ function CreateAgentDialog({
           </DialogHeader>
 
           <div className="flex items-center gap-1 overflow-x-auto border-b border-border/70 px-6 py-3">
-            {STEPS.map((label, index) => {
+            {stepsForKind.map((label, index, list) => {
               const active = step === label
-              const complete = stepIndex(step) > index
+              const complete = list.indexOf(step) > index
               return (
                 <div key={label} className="flex items-center gap-1">
                   <button
@@ -865,7 +866,7 @@ function CreateAgentDialog({
                     </span>
                     {label}
                   </button>
-                  {index < STEPS.length - 1 && <ChevronRight className="size-3.5 text-muted-foreground/50" />}
+                  {index < list.length - 1 && <ChevronRight className="size-3.5 text-muted-foreground/50" />}
                 </div>
               )
             })}
@@ -1246,19 +1247,40 @@ function CreateAgentDialog({
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-heading text-lg font-semibold">{name || "Untitled agent"}</h3>
                     <Badge variant="outline">draft</Badge>
+                    <Badge variant="secondary">{agentKind === "call" ? "Call agent" : "Chat agent"}</Badge>
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {model || "Default model"} {fallbackModel ? `· fallback ${fallbackModel}` : ""} {voice ? `· ${voice}` : ""}
-                  </p>
+                  {agentKind === "call" ? (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {callConfig.session || "No call session"} · {callConfig.agentId || "No agent ID"} ·{" "}
+                      {callConfig.baseUrl || "https://api.fish.audio"}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {model || "Default model"} {fallbackModel ? `· fallback ${fallbackModel}` : ""} {voice ? `· ${voice}` : ""}
+                    </p>
+                  )}
                 </div>
-                <div className="grid gap-3 sm:grid-cols-5">
+                {agentKind === "call" ? (
+                  <div className="space-y-3 rounded-2xl border border-border/70 p-4 text-sm">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Provider-side configuration</p>
+                    <p className="text-muted-foreground">
+                      The prompt, voice, language, model and tools live in Fish Audio, ElevenLabs or Google. Nothing else is stored in BunWa.
+                    </p>
+                    <div className="flex flex-wrap gap-x-6 gap-y-2">
+                      <span><span className="text-muted-foreground">Call session:</span> {callConfig.session || "—"}</span>
+                      <span><span className="text-muted-foreground">Base URL:</span> {callConfig.baseUrl || "—"}</span>
+                      <span className="break-all"><span className="text-muted-foreground">Agent ID:</span> {callConfig.agentId || "—"}</span>
+                    </div>
+                  </div>
+                ) : null}
+                <div className={`grid gap-3 sm:grid-cols-5 ${agentKind === "call" ? "hidden" : ""}`}>
                   <StatCard label="Skills" value={String(skills.length)} />
                   <StatCard label="Knowledge" value={String(knowledge.length)} />
                   <StatCard label="Tools" value={String(selectedMcpTools.length)} />
                   <StatCard label="Reviews" value={reviewEnabled ? "On" : "Off"} hint="10s before close" />
                   <StatCard label="Handoff" value={handoff.enabled ? "On" : "Off"} hint={handoff.enabled ? `${handoff.admins.length} admin${handoff.admins.length === 1 ? "" : "s"}` : "No group"} />
                 </div>
-                <div className="rounded-2xl border border-border/70 p-4">
+                <div className={`rounded-2xl border border-border/70 p-4 ${agentKind === "call" ? "hidden" : ""}`}>
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prompt preview</p>
                   <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">
                     {prompt || "No prompt yet. Go back to the Prompt step."}
@@ -1273,7 +1295,7 @@ function CreateAgentDialog({
               <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
               <div className="flex gap-2">
                 {step !== "Basics" && <Button variant="outline" onClick={goBack}>Back</Button>}
-                {step !== "Review" ? (
+                {step !== stepsForKind[stepsForKind.length - 1] ? (
                   <Button onClick={goNext}>Next <ChevronRight className="size-4" /></Button>
                 ) : (
                   <Button onClick={create} disabled={saving}>
@@ -1830,12 +1852,12 @@ function AgentDetailDialog({
           <Tabs value={tab} onValueChange={onTabChange} className="flex min-h-0 flex-1 flex-col">
             <div className="border-b border-border/70 px-6 py-3">
               <TabsList>
-                <TabsTrigger value="prompt">Prompt</TabsTrigger>
-                <TabsTrigger value="model">Model</TabsTrigger>
-                <TabsTrigger value="skills">Skills</TabsTrigger>
-                <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
-                <TabsTrigger value="mcp">Tools</TabsTrigger>
-                <TabsTrigger value="handoff">Handoff</TabsTrigger>
+                {!isCallAgent && <TabsTrigger value="prompt">Prompt</TabsTrigger>}
+                <TabsTrigger value="model">{isCallAgent ? "Call agent" : "Model"}</TabsTrigger>
+                {!isCallAgent && <TabsTrigger value="skills">Skills</TabsTrigger>}
+                {!isCallAgent && <TabsTrigger value="knowledge">Knowledge</TabsTrigger>}
+                {!isCallAgent && <TabsTrigger value="mcp">Tools</TabsTrigger>}
+                {!isCallAgent && <TabsTrigger value="handoff">Handoff</TabsTrigger>}
                 <TabsTrigger value="analytics">Analytics</TabsTrigger>
               </TabsList>
             </div>
@@ -2333,7 +2355,7 @@ export function AgentsPage() {
   const openAgent = (agent: Agent) => {
     resolvedAgentRef.current = agent.id
     setSelected(agent)
-    const tab = searchParams.get("tab") ?? "prompt"
+    const tab = openTab(agent, searchParams.get("tab") ?? "prompt")
     setDetailTab(tab)
     syncDialogParams(agent.id, tab)
   }
@@ -2342,6 +2364,11 @@ export function AgentsPage() {
     setSelected(null)
     syncDialogParams(null, detailTab)
   }
+
+  const openTab = (agent: Agent, tab: string) =>
+    readAgentSessions(agent.settings).length === 0 && (tab === "prompt" || tab === "skills" || tab === "knowledge" || tab === "mcp" || tab === "handoff")
+      ? "model"
+      : tab
 
   const changeDetailTab = (tab: string) => {
     setDetailTab(tab)
@@ -2366,7 +2393,7 @@ export function AgentsPage() {
       resolvedAgentRef.current = agentId
       // eslint-disable-next-line react-hooks/set-state-in-effect -- URL sync, not a render cascade
       setSelected(found)
-      setDetailTab(searchParams.get("tab") ?? "prompt")
+      setDetailTab(openTab(found, searchParams.get("tab") ?? "prompt"))
     }
   }, [agents, loading, searchParams])
 
