@@ -23,20 +23,7 @@
  *   error-reply loop is worse than a late reply.
  */
 
-/**
- * The environment variable a provider reads when the stored api key is blank.
- * Mirrors the dashboard's "leave the key blank to use the env var" behaviour.
- */
-function providerEnvApiKey(baseUrl: string | null | undefined): string {
-  const url = (baseUrl ?? '').toLowerCase();
-  if (url.includes('opencode.ai')) return process.env.OPENCODE_GO_API_KEY?.trim() || '';
-  if (url.includes('openai.com')) return process.env.OPENAI_API_KEY?.trim() || '';
-  if (url.includes('generativelanguage') || url.includes('googleapis.com')) {
-    return process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || '';
-  }
-  if (url.includes('anthropic.com')) return process.env.ANTHROPIC_API_KEY?.trim() || '';
-  return '';
-}
+import { providerEnvApiKey } from './model-env';
 
 /**
  * Strip leading greetings from a reply. Models (especially free ones) tend to
@@ -220,6 +207,9 @@ class ChatRuntimeService {
     const agents = await agentService.listAgents();
     const bound = new Map<string, Agent[]>();
     for (const agent of agents) {
+      // Pause is a stop switch, not a label: a paused agent keeps its
+      // bindings but neither subscribes nor answers until it is resumed.
+      if (agent.status === 'paused') continue;
       const sessions = readChatSessions((agent.settings as Record<string, unknown> | undefined)?.chat);
       for (const session of sessions) {
         bound.set(session, [...(bound.get(session) ?? []), agent]);
@@ -767,6 +757,9 @@ class ChatRuntimeService {
   private async boundAgentId(session: string): Promise<string> {
     const agents = await agentService.listAgents();
     for (const agent of agents) {
+      // A paused agent must not answer even if it is still bound; the next
+      // bound agent on the session takes over.
+      if (agent.status === 'paused') continue;
       const sessions = readChatSessions((agent.settings as Record<string, unknown> | undefined)?.chat);
       if (sessions.includes(session)) return agent.id;
     }

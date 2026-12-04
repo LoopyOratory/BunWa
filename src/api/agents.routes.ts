@@ -26,6 +26,20 @@ import {
   SkillImportError,
   parseSkillUpload,
 } from '../core/agent/skill-import';
+import {
+  DEFAULT_AGENT_TEMPLATE,
+  composeTemplatePrompt,
+  getAgentTemplate,
+  listAgentTemplates,
+} from '../core/agent/agent.templates';
+import {
+  boundSessions,
+  chatBinding,
+  quickCreateAgentSchema,
+  statusForBinding,
+  validationIssues,
+} from '../core/agent/agent-config';
+import { modelRoleIsCallable } from '../core/agent/model-env';
 import { isAnalyticsChannel, isAnalyticsRange, resolveAnalyticsWindow } from '../core/agent/agent.analytics';
 
 function badRequest(c: Context, message: string) {
@@ -112,6 +126,48 @@ async function provisionHandoffForAgent(
     settings: applyHandoffResult(agent.settings, result),
   });
   return { agent: updated ?? agent, handoff: result };
+}
+
+export interface SetupCheck {
+  id: 'session' | 'chatModel';
+  ok: boolean;
+  detail: string;
+  fix?: { label: string; href: string };
+}
+
+/**
+ * What has to be true before an agent can answer. Readiness is a server fact,
+ * not something the dashboard infers: a session must be working and the chat
+ * model role must have a model, an endpoint and a key (stored or env).
+ */
+async function readSetup(): Promise<{ ready: boolean; workingSessions: string[]; checks: SetupCheck[] }> {
+  const manager = container.resolve(SessionManager);
+  const sessions = await manager
+    .getSessions()
+    .catch(() => [] as Array<{ name: string; status?: string }>);
+  const workingSessions = sessions
+    .filter((session) => String(session.status).toUpperCase() === 'WORKING')
+    .map((session) => session.name);
+  const role = await agentService.getModelRoleSettings('chat').catch(() => null);
+  const modelReady = modelRoleIsCallable(role);
+  const checks: SetupCheck[] = [
+    {
+      id: 'session',
+      ok: workingSessions.length > 0,
+      detail:
+        workingSessions.length > 0
+          ? `${workingSessions.length} working session${workingSessions.length === 1 ? '' : 's'}`
+          : 'No WhatsApp session is working',
+      ...(workingSessions.length === 0 ? { fix: { label: 'Connect WhatsApp', href: '/sessions' } } : {}),
+    },
+    {
+      id: 'chatModel',
+      ok: modelReady,
+      detail: modelReady ? `Chat model: ${role?.model}` : 'No chat model role configured',
+      ...(modelReady ? {} : { fix: { label: 'Set the chat model', href: '/agents' } }),
+    },
+  ];
+  return { ready: workingSessions.length > 0 && modelReady, workingSessions, checks };
 }
 
 export function createAgentsRouter(): Hono {
@@ -366,14 +422,91 @@ export function createAgentsRouter(): Hono {
     policiesMiddleware(CanServer(Action.Manage)),
     async (c) => {
       const body = await c.req.json().catch(() => ({}));
-      if (!body?.name || typeof body.name !== 'string') return badRequest(c, 'name is required');
+      const parsed = quickCreateAgentSchema.safeParse(body);
+      if (!parsed.success) {
+        return c.json(
+          {
+            statusCode: 422,
+            message: 'Validation failed',
+            error: 'Validation failed',
+            issues: validationIssues(parsed.error),
+          },
+          422,
+        );
+      }
+      const input = parsed.data;
+      const templateId = input.template?.trim();
+      const template = getAgentTemplate(templateId);
+      if (templateId && !template) {
+        return c.json(
+          {
+            statusCode: 422,
+            message: `Unknown template '${templateId}'`,
+            error: `Unknown template '${templateId}'`,
+            templates: listAgentTemplates(),
+          },
+          422,
+        );
+      }
+      // The quick form is "name + purpose" (optionally sessions and a
+      // template). Older clients send settings.chat directly; both land in the
+      // same binding, so one code path serves every caller.
+      const quick = input.purpose !== undefined || templateId !== undefined || input.sessions !== undefined;
+      const settings: Record<string, unknown> =
+        body.settings && typeof body.settings === 'object' ? { ...body.settings } : {};
+      let sessions = input.sessions ?? boundSessions(settings);
+      if (quick) {
+        const setup = await readSetup();
+        if (sessions.length === 0) {
+          if (setup.workingSessions.length === 1) {
+            sessions = [setup.workingSessions[0]];
+          } else if (setup.workingSessions.length === 0) {
+            return c.json(
+              {
+                statusCode: 422,
+                message: 'No WhatsApp session is working. Connect one first.',
+                error: 'Not ready',
+                checks: setup.checks,
+              },
+              422,
+            );
+          } else {
+            return c.json(
+              {
+                statusCode: 422,
+                message: 'Several sessions are working — choose the ones this agent should answer on.',
+                error: 'Choose a session',
+                workingSessions: setup.workingSessions,
+                checks: setup.checks,
+              },
+              422,
+            );
+          }
+        }
+        // Never build an agent that cannot speak: the model is checked here,
+        // not discovered later as silence in a customer's chat.
+        if (!setup.ready) {
+          return c.json({ statusCode: 422, message: 'Setup is not ready', error: 'Not ready', checks: setup.checks }, 422);
+        }
+      }
+      const pasted = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+      const prompt = pasted
+        ? pasted
+        : quick
+          ? composeTemplatePrompt(template ?? DEFAULT_AGENT_TEMPLATE, { name: input.name, purpose: input.purpose })
+          : '';
       const agent = await agentService.createAgent({
-        name: body.name,
-        prompt: typeof body.prompt === 'string' ? body.prompt : '',
+        name: input.name,
+        status: statusForBinding(sessions),
+        prompt,
         model: typeof body.model === 'string' ? body.model : null,
         fallbackModel: typeof body.fallbackModel === 'string' ? body.fallbackModel : null,
         voice: typeof body.voice === 'string' ? body.voice : null,
-        settings: body.settings && typeof body.settings === 'object' ? body.settings : {},
+        settings: {
+          ...settings,
+          reviewEnabled: settings.reviewEnabled !== undefined ? settings.reviewEnabled : true,
+          ...(sessions.length > 0 ? { chat: chatBinding(sessions) } : {}),
+        },
       });
       if (Array.isArray(body.skills)) {
         for (const skill of body.skills) {
@@ -398,7 +531,9 @@ export function createAgentsRouter(): Hono {
         }
       }
       const handoff = await provisionHandoffForAgent(agent);
-      return c.json({ agent: publicAgent(handoff.agent), handoff: handoff.handoff }, 201);
+      // What the dashboard should offer next, in order.
+      const next = sessions.length > 0 ? ['test-message', 'add-knowledge'] : ['bind-session'];
+      return c.json({ agent: publicAgent(handoff.agent), handoff: handoff.handoff, next }, 201);
     },
   );
 
@@ -552,6 +687,23 @@ export function createAgentsRouter(): Hono {
         createdAt: createdAt?.toISOString(),
       });
       return c.json({ message }, 201);
+    },
+  );
+
+  /** Starter agents: one sentence from a working prompt. */
+  router.get(
+    '/templates',
+    policiesMiddleware(CanServer(Action.Retrieve)),
+    (c) => c.json({ templates: listAgentTemplates() }),
+  );
+
+  /** The two facts that decide whether a new agent can answer at all. */
+  router.get(
+    '/setup',
+    policiesMiddleware(CanServer(Action.Retrieve)),
+    async (c) => {
+      const setup = await readSetup();
+      return c.json({ ready: setup.ready, checks: setup.checks, sessions: setup.workingSessions });
     },
   );
 

@@ -168,6 +168,8 @@ export interface AnalyticsEvent {
 
 export interface CreateAgentInput {
   name: string;
+  /** Omitted: a bound agent is active, an unbound one is a draft. */
+  status?: AgentStatus;
   prompt?: string;
   model?: string | null;
   fallbackModel?: string | null;

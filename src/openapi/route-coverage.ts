@@ -42,6 +42,7 @@ export const TAGS = {
   media: '🖼️ Media',
   apps: '🧩 Apps',
   audit: '🔍 Observability',
+  agents: '🤖 Agents',
 } as const;
 
 /** Convert a Hono path (`:param`) to an OpenAPI path (`{param}`). */
@@ -58,6 +59,14 @@ const sessionParam = {
 
 /** Curated documentation, keyed by `METHOD /api/{session}/...`. */
 export const CURATED: Record<string, RouteDoc> = {
+  'GET /api/agents/templates': {
+    summary: 'Starter agents: one sentence from a working prompt',
+    tag: TAGS.agents,
+  },
+  'GET /api/agents/setup': {
+    summary: 'Readiness for creating an agent: a working WhatsApp session and a callable chat model role',
+    tag: TAGS.agents,
+  },
   'GET /api/{session}/sync': {
     summary: 'Link-time history sync status (BUNWEB); WEBJS reports state "unsupported"',
     tag: TAGS.sessions,

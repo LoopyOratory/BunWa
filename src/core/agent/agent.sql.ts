@@ -813,7 +813,7 @@ export class SqlAgentStore implements AgentStore {
     const agent: Agent = {
       id,
       name: input.name.trim(),
-      status: 'draft',
+      status: input.status ?? 'draft',
       prompt: input.prompt ?? '',
       model: input.model ?? null,
       fallbackModel: input.fallbackModel ?? null,

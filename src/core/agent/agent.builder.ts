@@ -76,7 +76,7 @@ function clean(value: string | undefined): string {
   return (value ?? '').trim();
 }
 
-export function composePrompt(answers: BuilderAnswers): string {
+export function composePrompt(answers: BuilderAnswers, options: { voice?: boolean } = {}): string {
   const name = clean(answers.name) || 'the assistant';
   const role = clean(answers.role) || 'help the person on the other end';
   const audience = clean(answers.audience) || 'customers';
@@ -111,7 +111,9 @@ export function composePrompt(answers: BuilderAnswers): string {
   lines.push(
     '',
     `If you do not know something, say: “${fallback}”`,
-    'Keep replies short enough to be spoken naturally. Never use markdown, bullet points, or emoji in a voice call.',
+    options.voice === false
+      ? 'Keep replies short enough to read on a phone. Plain text only — no markdown tables or long lists.'
+      : 'Keep replies short enough to be spoken naturally. Never use markdown, bullet points, or emoji in a voice call.',
   );
 
   return lines.join('\n');
