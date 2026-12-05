@@ -1255,7 +1255,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                   {restKeyVisible && (
                     <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
                       <p className="text-xs font-medium text-muted-foreground">
-                        Visible to an authenticated admin. Copy it or hide it again.
+                        Visible to admins only.
                       </p>
                       <div className="flex items-center gap-2">
                         <pre className="flex-1 rounded-lg bg-muted p-2.5 text-xs font-mono overflow-x-auto select-all">{restKeyVisible}</pre>
@@ -1375,9 +1375,6 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                 <div className="flex items-center justify-between gap-4">
                   <div className="space-y-0.5">
                     <h4 className="text-sm font-medium">MCP server</h4>
-                    <p className="text-xs text-muted-foreground">
-                      Model Context Protocol. AI assistants can call WhatsApp tools through MCP.
-                    </p>
                   </div>
                   <Switch checked={mcpEnabled} onCheckedChange={setMcpEnabled} />
                 </div>
@@ -1625,7 +1622,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                       {/* Key display */}
                       <div>
                         <p className="text-xs font-medium mb-1 text-muted-foreground">
-                          Visible to an authenticated admin. Copy it or hide it again.
+                          Visible to admins only.
                         </p>
                         <div className="flex items-center gap-2">
                           <pre className="flex-1 rounded-lg bg-muted p-2.5 text-xs font-mono overflow-x-auto select-all">{mcpKey}</pre>

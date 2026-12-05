@@ -55,8 +55,7 @@ export function AttachmentReaderCard({ agentId }: { agentId: string }) {
           <div>
             <p className="text-sm font-semibold">Read a document or image</p>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">
-              Test what the agent sees when a customer sends an attachment. PDF, DOCX, TXT, Markdown, CSV and JSON
-              are extracted locally. Images are sent to the vision model, which also transcribes visible text.
+              Preview what the agent reads from an attachment.
             </p>
           </div>
         </div>
@@ -80,7 +79,7 @@ export function AttachmentReaderCard({ agentId }: { agentId: string }) {
             }}
           />
           <p className="text-[11px] text-muted-foreground">
-            PDF, DOCX, TXT, MD, CSV, JSON, JPEG, PNG, WEBP, GIF · up to 10 MB for documents, 16 MB for images.
+            PDF, DOCX, TXT, MD, CSV, JSON · 10 MB. Images 16 MB.
           </p>
         </div>
         <div className="flex items-end">

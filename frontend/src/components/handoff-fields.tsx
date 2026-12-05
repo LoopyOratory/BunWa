@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
+import { InfoHint } from "@/components/info-hint"
 import type { HandoffDraft, HandoffGroupState } from "@/lib/handoff"
 
 function normalizeRecipient(raw: string): string {
@@ -110,8 +111,7 @@ function AdminRecipientInput({
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Use the country code (for example 233…). WhatsApp handles such as @ama are resolved from
-        the session&apos;s contacts. Add as many admins as needed.
+        Country code required; @handles resolve from contacts.
       </p>
     </div>
   )
@@ -154,8 +154,7 @@ export function HandoffFields({
             Human handoff group
           </p>
           <p className="mt-1 max-w-xl text-xs leading-5 text-muted-foreground">
-            When a customer asks for a person, the agent posts the customer, session and last
-            message to a WhatsApp group. Add the admins who should receive it.
+            Posts the customer and last message to an admin group.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -171,7 +170,10 @@ export function HandoffFields({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor={`${sessionListId}-session`}>Group created by</Label>
+          <div className="flex items-center gap-1.5">
+            <Label htmlFor={`${sessionListId}-session`}>Group created by</Label>
+            <InfoHint>The account that owns the group. Its bot must be a member.</InfoHint>
+          </div>
           <Select
             value={value.session}
             onValueChange={(session) => onChange({ ...value, session })}
@@ -188,9 +190,6 @@ export function HandoffFields({
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">
-            The account that creates and owns the handoff group. Its bot must be a member.
-          </p>
         </div>
         <div className="space-y-2">
           <Label htmlFor={`${sessionListId}-name`}>Group name</Label>
@@ -198,13 +197,10 @@ export function HandoffFields({
             id={`${sessionListId}-name`}
             value={value.groupName}
             onChange={(event) => onChange({ ...value, groupName: event.target.value })}
-            placeholder="Leave blank for the unique default"
+            placeholder={preview}
             disabled={disabled || !value.enabled}
             maxLength={25}
           />
-          <p className="text-xs text-muted-foreground">
-            Exact subject is the lookup key. Leave blank for the deterministic name.
-          </p>
         </div>
       </div>
 
@@ -217,7 +213,6 @@ export function HandoffFields({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 px-3 py-2.5">
         <div>
           <p className="text-sm font-medium">Create the group if it is missing</p>
-          <p className="text-xs text-muted-foreground">Existing groups with the exact name are reused.</p>
         </div>
         <Switch
           checked={value.createIfMissing}
@@ -228,11 +223,11 @@ export function HandoffFields({
       </div>
 
       <div className="rounded-xl border border-dashed border-border/70 bg-muted/10 px-3 py-2.5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Group preview</p>
+        <div className="flex items-center gap-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Group preview</p>
+          <InfoHint>A short fingerprint keeps two same-named agents from sharing a group.</InfoHint>
+        </div>
         <p className="mt-1 break-words font-mono text-xs text-foreground">{preview}</p>
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          A short fingerprint is appended automatically so two agents with the same name never share a group.
-        </p>
       </div>
 
       {group?.groupId && (

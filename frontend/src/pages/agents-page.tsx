@@ -7,7 +7,6 @@ import {
   Copy,
   Eye,
   FileText,
-  Handshake,
   KeyRound,
   Loader2,
   MessageSquare,
@@ -443,9 +442,7 @@ function ModelSettingsDialog({
                   presets={CHAT_PRESETS}
                   onPick={(preset) => applyPreset(preset, "fallback")}
                 />
-                <p className="text-xs text-muted-foreground">
-                  Optional. Clear the fallback model and save if you do not want a fallback.
-                </p>
+                <p className="text-xs text-muted-foreground">Clear the model to remove the fallback.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -879,7 +876,7 @@ function CreateAgentDialog({
                   <div>
                     <p className="text-sm font-medium">Agent type</p>
                     <p className="text-xs text-muted-foreground">
-                      Chat agents answer WhatsApp. Call agents link a call session to a hosted agent.
+                      Chat answers WhatsApp; call links a hosted agent.
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -2101,7 +2098,7 @@ function AgentDetailDialog({
                     <div className="min-w-0">
                       <p className="text-sm font-semibold">Tools</p>
                       <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">
-                        Actions the voice agent may call. Chat replies use Prompt, Skills and Knowledge.
+                        Actions the voice agent may call.
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -2226,15 +2223,6 @@ function AgentDetailDialog({
               </TabsContent>
 
               <TabsContent value="handoff" className="mt-0 space-y-4">
-                <div className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
-                  <Handshake className="mt-0.5 size-5 shrink-0 text-primary" />
-                  <div>
-                    <p className="text-sm font-semibold">Give admins a place to take over</p>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      Finds the group by exact name and creates it if missing.
-                    </p>
-                  </div>
-                </div>
                 <HandoffFields
                   value={handoff}
                   onChange={setHandoff}

@@ -254,7 +254,7 @@ function TranscriptSheet({
               <MessageCircle className="size-6 text-muted-foreground" />
               <p className="text-sm font-medium">No transcript yet</p>
               <p className="max-w-xs text-xs text-muted-foreground">
-                Messages appear here when the agent runtime writes to this conversation. The table will update on the next live refresh.
+                Messages appear here as the runtime writes them.
               </p>
             </div>
           ) : (

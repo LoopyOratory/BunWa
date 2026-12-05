@@ -136,8 +136,7 @@ export function DocsPage() {
           />
           <h1 className="mt-6 font-heading text-3xl font-semibold tracking-tight">BunWa</h1>
           <p className="mx-auto mt-3 max-w-2xl text-muted-foreground">
-            A WhatsApp HTTP API on the Bun runtime, built with Hono, with the same REST surface as
-            the WhatsApp HTTP API.
+            A WhatsApp HTTP API on Bun and Hono, matching the WAHA REST surface.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Pill icon={Zap}>Bun runtime</Pill>
@@ -265,8 +264,8 @@ export function DocsPage() {
             action={<Smartphone className="size-4 text-primary" strokeWidth={1.75} />}
           />
           <p className="mt-5 text-sm text-muted-foreground">
-            Enter your phone number to receive a pairing code instead of scanning a QR code. Works
-            with both BUNWEB and WEBJS engines. The session must be in SCAN_QR_CODE status.
+            Get a pairing code instead of a QR. Works with BUNWEB and WEBJS; the session must be in
+            SCAN_QR_CODE status.
           </p>
           <div className="mt-4">
             <CodeBlock

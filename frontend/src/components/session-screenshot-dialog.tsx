@@ -35,7 +35,7 @@ export function SessionScreenshotDialog({
             {state.session ? `${state.session} · screen` : "Session screen"}
           </DialogTitle>
           <DialogDescription>
-            Temporary preview of the browser behind this session. It is discarded when you close this dialog.
+            Temporary preview; discarded when this dialog closes.
           </DialogDescription>
         </DialogHeader>
 

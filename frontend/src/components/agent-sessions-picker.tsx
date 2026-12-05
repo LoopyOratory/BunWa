@@ -87,7 +87,7 @@ export function AgentSessionsPicker({
           })}
         </div>
         <p className="border-t border-border/60 px-2 pb-1 pt-2 text-[11px] leading-4 text-muted-foreground">
-          The agent answers on every selected account. One account can only belong to one agent.
+          One account can only belong to one agent.
         </p>
       </PopoverContent>
     </Popover>

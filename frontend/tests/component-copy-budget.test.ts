@@ -7,27 +7,34 @@ import { join } from 'node:path';
  *
  * The page budget only saw `<p>` tags in pages, so every dense dialog in
  * components went uncounted (the Model roles dialog grew a paragraph per
- * field). This test counts static paragraphs in components: any `<p>` or
- * `DialogDescription` whose own text is longer than PROSE_CHARS and contains
- * no dynamic expression. Labels, hints and interpolated values do not count.
+ * field, the handoff form explained itself three times). This test counts
+ * static paragraphs in components: any `<p>` or `DialogDescription` whose own
+ * text is longer than PROSE_CHARS and contains no dynamic expression. Labels,
+ * hints and interpolated values do not count.
  *
- * A component may hold up to MAX_UNLISTED paragraphs. Dense ones are listed
- * with their current count and the numbers only go down.
+ * MAX_UNLISTED is the real rule: a component that is not listed below may
+ * hold at most ONE long paragraph. Listed files are the deliberate
+ * exceptions, and their numbers only go down.
  */
 
 const PROSE_CHARS = 80;
-/** No single component may exceed this unless it is listed below. */
-const MAX_UNLISTED = 2;
+const MAX_UNLISTED = 1;
 
 const BUDGET: Record<string, number> = {
+  // Chart captions that name the series being drawn.
   'agent-analytics/agent-analytics-charts.tsx': 2,
-  'agent-analytics/conversation-history-table.tsx': 1,
-  'agent-sessions-picker.tsx': 1,
-  'attachment-reader-card.tsx': 2,
-  'handoff-fields.tsx': 3,
-  'session-screenshot-dialog.tsx': 1,
-  'session-settings-dialog.tsx': 1, // the destructive-operations warning
+  // Webhook signature and live-model support details; setup documentation.
   'tool-setup-guide.tsx': 2,
+  // The destructive-operations warning is a safety notice and stays long.
+  'session-settings-dialog.tsx': 1,
+  // Trimmed to zero and pinned so they cannot grow back.
+  'agent-analytics/conversation-history-table.tsx': 0,
+  'agent-sessions-picker.tsx': 0,
+  'attachment-reader-card.tsx': 0,
+  'external-mcp-servers-dialog.tsx': 0,
+  'handoff-fields.tsx': 0,
+  'session-screenshot-dialog.tsx': 0,
+  'skill-import-button.tsx': 0,
 };
 
 function proseParagraphs(source: string): number {
@@ -58,7 +65,7 @@ const root = new URL('../src/components/', import.meta.url).pathname;
 const components = walk(root).map((path) => path.slice(root.length));
 
 describe('component copy budget', () => {
-  test('no unlisted component holds more than two prose paragraphs', () => {
+  test(`no unlisted component holds more than ${MAX_UNLISTED} long paragraph`, () => {
     const offenders = components
       .filter((file) => !(file in BUDGET))
       .map((file) => [file, proseParagraphs(readFileSync(join(root, file), 'utf8'))] as const)
@@ -67,7 +74,7 @@ describe('component copy budget', () => {
   });
 
   for (const [file, budget] of Object.entries(BUDGET)) {
-    test(`${file} keeps at most ${budget} prose paragraph${budget === 1 ? '' : 's'}`, () => {
+    test(`${file} keeps at most ${budget} long paragraph${budget === 1 ? '' : 's'}`, () => {
       expect(proseParagraphs(readFileSync(join(root, file), 'utf8'))).toBeLessThanOrEqual(budget);
     });
   }
