@@ -23,6 +23,7 @@ import { toast } from "sonner"
 import { api, type Session, type SendingPolicyOverrides, type SendingPolicyState } from "@/lib/api"
 import { errorMessage } from "@/lib/errors"
 import { EmptyState, ErrorState, Skeleton } from "@/components/primitives"
+import { InfoHint } from "@/components/info-hint"
 import { Plus, Trash2, X, ChevronDown, ChevronRight, Check, MessageCircle, Search, Webhook, RefreshCw, KeyRound, Eye } from "lucide-react"
 
 interface McpTool {
@@ -1046,10 +1047,10 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
               <div className="space-y-6">
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-0.5">
-                    <h4 className="text-sm font-medium">Anti-ban sending limits</h4>
-                    <p className="text-xs text-muted-foreground">
-                      Caps how much this session can send and protects cold outreach and new chats. A warm-up ramp for a fresh number is optional. Blocked sends answer 429 with a Retry-After.
-                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="text-sm font-medium">Sending limits</h4>
+                      <InfoHint>Warm-up ramps are optional. Blocked sends answer 429 with a Retry-After.</InfoHint>
+                    </div>
                   </div>
                   <Button variant="ghost" size="sm" onClick={() => setPolicyReload((n) => n + 1)} disabled={policyLoading}>
                     <RefreshCw className={`size-3.5 ${policyLoading ? "animate-spin" : ""}`} strokeWidth={1.75} />
@@ -1115,10 +1116,10 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
 
                     <div className="space-y-3">
                       <div className="space-y-0.5">
-                        <h4 className="text-sm font-medium">Per-session overrides</h4>
-                        <p className="text-xs text-muted-foreground">
-                          Limits apply exactly as typed: 1 allows one message, 2 allows two, and 0 means no limit. Leave a field empty to inherit the deployment default. Overrides apply to this session only.
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <h4 className="text-sm font-medium">Per-session overrides</h4>
+                          <InfoHint>0 means no limit. An empty field inherits the deployment default. Overrides apply to this session only.</InfoHint>
+                        </div>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {POLICY_NUMBER_FIELDS.map((field) => (
@@ -1174,9 +1175,6 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                           Reset to deployment defaults
                         </Button>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        Limits save through their own endpoint and apply immediately; the main Save button also applies them.
-                      </p>
                     </div>
                   </>
                 )}
@@ -1213,11 +1211,10 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                 <div className="space-y-3">
                   <div className="space-y-0.5">
                     <h4 className="text-sm font-medium">REST API keys</h4>
-                    <p className="text-xs text-muted-foreground">
-                      Scoped keys for scripts and integrations. Each key can only use the actions
-                      you select, on this session. Authentication uses a SHA-256 hash; a separate
-                      encrypted copy lets an authenticated admin reveal it later.
-                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs text-muted-foreground">Only the actions you pick, on this session.</p>
+                      <InfoHint>Authentication uses a SHA-256 hash; a separate encrypted copy lets an authenticated admin reveal it later.</InfoHint>
+                    </div>
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
@@ -1251,8 +1248,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
 
                   {(restKeyActions.includes("manage") || restKeyActions.includes("control")) && (
                     <p className="text-xs text-warning-foreground">
-                      Manage and control let the key change or restart this session. Grant them
-                      only if the integration really needs it.
+                      Manage and control can restart or change this session.
                     </p>
                   )}
 
@@ -1553,18 +1549,17 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
 
                 {/* ── Per-Session MCP Key ──────────────────────────── */}
                 <div className="space-y-3">
-                  <h4 className="text-sm font-medium">MCP connection key</h4>
-                  <p className="text-xs text-muted-foreground">
-                    Generate a scoped API key for this session. Authentication uses a SHA-256 hash;
-                    a separate encrypted copy lets an authenticated admin reveal it later.
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="text-sm font-medium">MCP connection key</h4>
+                    <InfoHint>Authentication uses a SHA-256 hash; a separate encrypted copy lets an authenticated admin reveal it later.</InfoHint>
+                  </div>
 
                   {mcpKeyExists && !mcpKeyRevealed && (
                     <p className="text-xs text-muted-foreground">
-                      A key is configured for this session{mcpKeyPrefix ? ` (${mcpKeyPrefix}…)` : ""}.
+                      Key set{mcpKeyPrefix ? ` (${mcpKeyPrefix}…)` : ""}.
                       {mcpKeyRevealable
-                        ? " Click Reveal key to view it, or Regenerate key to replace it. The old key stops working."
-                        : " This key predates recoverable storage; regenerate it to enable reveal."}
+                        ? " Reveal it below, or regenerate to replace it."
+                        : " Regenerate to make it recoverable."}
                     </p>
                   )}
 
@@ -1779,7 +1774,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                   <div>
                     <h4 className="text-sm font-medium">Chatwoot integration</h4>
                     <p className="text-xs text-muted-foreground">
-                      Forward WhatsApp messages to Chatwoot and send agent replies back to WhatsApp
+                      Two-way bridge with Chatwoot
                     </p>
                   </div>
                 </div>
@@ -1805,7 +1800,6 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                     <div className="flex items-center justify-between gap-4">
                       <div className="space-y-0.5">
                         <Label>Enabled</Label>
-                        <p className="text-xs text-muted-foreground">Bridge messages between this session and Chatwoot</p>
                       </div>
                       <Switch checked={chatwootEnabled} onCheckedChange={setChatwootEnabled} />
                     </div>

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
+import { ChevronDown } from "lucide-react"
 import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -11,14 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ProviderSelect } from "@/components/provider-select"
 import {
   agentApi,
@@ -34,9 +29,9 @@ import {
 } from "@/lib/provider-presets"
 
 const ROLES: Array<{ value: ModelRole; label: string }> = [
-  { value: "chat", label: "Chat model" },
-  { value: "voice", label: "Voice model" },
-  { value: "vision", label: "Vision model" },
+  { value: "chat", label: "Chat" },
+  { value: "voice", label: "Voice" },
+  { value: "vision", label: "Vision" },
 ]
 
 export function VoiceCallModelDialog({
@@ -54,6 +49,8 @@ export function VoiceCallModelDialog({
   const [saving, setSaving] = useState(false)
   const [primaryPreset, setPrimaryPreset] = useState("fish")
   const [fallbackPreset, setFallbackPreset] = useState("elevenlabs")
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [fallbackOpen, setFallbackOpen] = useState(false)
 
   const pool = presetsForRole(role as ProviderRole)
   const primaryChoice = presetById(primaryPreset)
@@ -65,6 +62,7 @@ export function VoiceCallModelDialog({
       setApiKey("")
       setFallbackApiKey("")
       setLoading(true)
+      setAdvancedOpen(false)
     })
     agentApi
       .modelRole(role)
@@ -76,6 +74,7 @@ export function VoiceCallModelDialog({
             ? presetIdForUrl(current.fallbackBaseUrl, current.fallbackProvider, role as ProviderRole)
             : "custom",
         )
+        setFallbackOpen(Boolean(current.fallbackModel || current.fallbackBaseUrl))
       })
       .catch(() => toast.error("Could not load model settings"))
       .finally(() => setLoading(false))
@@ -130,12 +129,10 @@ export function VoiceCallModelDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] max-w-xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Model roles</DialogTitle>
-          <DialogDescription>
-            Configure the chat, voice, and vision models, plus the fallback BunWa should use when the primary fails. Call agents are configured separately on the Call agents tab.
-          </DialogDescription>
+          <DialogTitle>Models</DialogTitle>
+          <DialogDescription>Pick the provider and model for each job.</DialogDescription>
         </DialogHeader>
 
         {loading || !settings ? (
@@ -146,128 +143,159 @@ export function VoiceCallModelDialog({
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="space-y-2">
-              <Label htmlFor="model-role">What do you want to configure?</Label>
-              <Select value={role} onValueChange={(value) => setRole(value as ModelRole)}>
-                <SelectTrigger id="model-role" className="w-full">
-                  <SelectValue placeholder="Pick a role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ROLES.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {role === "vision" && (
-                <p className="text-xs leading-5 text-muted-foreground">
-                  Used to read images customers send. Pick a vision-capable model (Gemini, GPT-4o, or Claude 3.5
-                  Sonnet or newer). Leave it blank to use the chat model.
-                </p>
-              )}
-            </div>
+            <Tabs value={role} onValueChange={(value) => setRole(value as ModelRole)}>
+              <TabsList className="w-full">
+                {ROLES.map((item) => (
+                  <TabsTrigger key={item.value} value={item.value}>
+                    {item.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
 
-            <section className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Primary model</p>
+            {role === "vision" && (
+              <p className="text-xs text-muted-foreground">
+                Blank uses the chat model. Pick a vision-capable model.
+              </p>
+            )}
+
+            <div className="space-y-3">
               <div className="space-y-2">
-                <Label htmlFor="voice-provider">Provider</Label>
+                <Label htmlFor="model-provider">Provider</Label>
                 <ProviderSelect
-                  id="voice-provider"
+                  id="model-provider"
                   value={primaryPreset}
                   presets={pool}
                   onPick={(preset) => applyPreset(preset, "primary")}
                 />
-                <p className="text-xs text-muted-foreground">
-                  The platform icon is fixed; the URL and model below stay editable.
-                </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="voice-base-url">Base URL</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="model-api-key">API key</Label>
+                    {settings.hasApiKey && <Badge variant="outline">Set</Badge>}
+                  </div>
                   <Input
-                    id="voice-base-url"
-                    value={settings.baseUrl}
-                    onChange={(event) => setSettings({ ...settings, baseUrl: event.target.value })}
-                    placeholder={primaryChoice?.baseUrl || "https://api.fish.audio/v1"}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="voice-api-key">API key</Label>
-                  <Input
-                    id="voice-api-key"
+                    id="model-api-key"
                     type="password"
                     value={apiKey}
                     onChange={(event) => setApiKey(event.target.value)}
-                    placeholder={settings.hasApiKey ? "Leave blank to keep the current key" : "Paste the provider API key"}
+                    placeholder="sk-…"
                   />
                 </div>
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="voice-model">Model</Label>
+                <div className="space-y-2">
+                  <Label htmlFor="model-name">Model</Label>
                   <Input
-                    id="voice-model"
+                    id="model-name"
                     value={settings.model}
                     onChange={(event) => setSettings({ ...settings, model: event.target.value })}
                     placeholder={primaryChoice?.model || "s2.1-pro"}
                   />
                 </div>
               </div>
-            </section>
-
-            <Separator />
-
-            <section className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fallback model</p>
-              <div className="space-y-2">
-                <Label htmlFor="voice-fallback-provider">Fallback provider</Label>
-                <ProviderSelect
-                  id="voice-fallback-provider"
-                  value={fallbackPreset}
-                  presets={pool}
-                  onPick={(preset) => applyPreset(preset, "fallback")}
-                  placeholder="Pick a fallback provider"
+              <button
+                type="button"
+                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => setAdvancedOpen((value) => !value)}
+                aria-expanded={advancedOpen}
+              >
+                <ChevronDown
+                  className={`size-3.5 transition-transform ${advancedOpen ? "" : "-rotate-90"}`}
                 />
-                <p className="text-xs text-muted-foreground">
-                  Optional. Clear the fallback model and save if you do not want a fallback.
-                </p>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+                Advanced
+              </button>
+              {advancedOpen && (
                 <div className="space-y-2">
-                  <Label htmlFor="voice-fallback-base-url">Fallback base URL</Label>
+                  <Label htmlFor="model-base-url">Base URL</Label>
                   <Input
-                    id="voice-fallback-base-url"
-                    value={settings.fallbackBaseUrl}
-                    onChange={(event) => setSettings({ ...settings, fallbackBaseUrl: event.target.value })}
-                    placeholder={fallbackChoice?.baseUrl || "https://api.elevenlabs.io/v1"}
+                    id="model-base-url"
+                    value={settings.baseUrl}
+                    onChange={(event) => setSettings({ ...settings, baseUrl: event.target.value })}
+                    placeholder={primaryChoice?.baseUrl || "https://api.fish.audio/v1"}
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="voice-fallback-api-key">Fallback API key</Label>
-                  <Input
-                    id="voice-fallback-api-key"
-                    type="password"
-                    value={fallbackApiKey}
-                    onChange={(event) => setFallbackApiKey(event.target.value)}
-                    placeholder={settings.hasFallbackApiKey ? "Leave blank to keep the current key" : "Paste the fallback API key"}
-                  />
+              )}
+            </div>
+
+            <div className="rounded-xl border border-border/70">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                onClick={() => setFallbackOpen((value) => !value)}
+                aria-expanded={fallbackOpen}
+              >
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  Fallback
+                  {settings.fallbackModel ? (
+                    <Badge variant="outline">{settings.fallbackModel}</Badge>
+                  ) : (
+                    <span className="text-xs font-normal text-muted-foreground">None</span>
+                  )}
+                </span>
+                <ChevronDown
+                  className={`size-4 text-muted-foreground transition-transform ${fallbackOpen ? "" : "-rotate-90"}`}
+                />
+              </button>
+              {fallbackOpen && (
+                <div className="space-y-3 border-t border-border/70 px-4 py-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="fallback-provider">Provider</Label>
+                    <ProviderSelect
+                      id="fallback-provider"
+                      value={fallbackPreset}
+                      presets={pool}
+                      onPick={(preset) => applyPreset(preset, "fallback")}
+                      placeholder="Pick a fallback provider"
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="fallback-api-key">API key</Label>
+                        {settings.hasFallbackApiKey && <Badge variant="outline">Set</Badge>}
+                      </div>
+                      <Input
+                        id="fallback-api-key"
+                        type="password"
+                        value={fallbackApiKey}
+                        onChange={(event) => setFallbackApiKey(event.target.value)}
+                        placeholder="sk-…"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="fallback-model">Model</Label>
+                      <Input
+                        id="fallback-model"
+                        value={settings.fallbackModel}
+                        onChange={(event) =>
+                          setSettings({ ...settings, fallbackModel: event.target.value })
+                        }
+                        placeholder={fallbackChoice?.model || "eleven_flash_v2_5"}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="fallback-base-url">Base URL</Label>
+                    <Input
+                      id="fallback-base-url"
+                      value={settings.fallbackBaseUrl}
+                      onChange={(event) =>
+                        setSettings({ ...settings, fallbackBaseUrl: event.target.value })
+                      }
+                      placeholder={fallbackChoice?.baseUrl || "https://api.elevenlabs.io/v1"}
+                    />
+                  </div>
                 </div>
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="voice-fallback-model">Fallback model</Label>
-                  <Input
-                    id="voice-fallback-model"
-                    value={settings.fallbackModel}
-                    onChange={(event) => setSettings({ ...settings, fallbackModel: event.target.value })}
-                    placeholder={fallbackChoice?.model || "eleven_flash_v2_5"}
-                  />
-                </div>
-              </div>
-            </section>
+              )}
+            </div>
           </div>
         )}
 
         <DialogFooter>
           <div className="flex w-full items-center justify-between gap-2">
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>Close</Button>
+            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+              Close
+            </Button>
             <Button onClick={save} disabled={saving || !settings}>
               {saving ? "Saving…" : "Save settings"}
             </Button>

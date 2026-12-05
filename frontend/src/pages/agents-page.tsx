@@ -2479,7 +2479,7 @@ export function AgentsPage() {
   return (
     <PageLayout
       title="Agents"
-      description="Each agent has its own prompt, skills, knowledge and tools. Open a card to edit it."
+      description="Prompt, skills, knowledge and tools per agent."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border/60 bg-muted/20 p-1 pl-2.5">
@@ -2531,7 +2531,7 @@ export function AgentsPage() {
 
         <SectionHeading
           title="Chat and call agents"
-          description="Chat agents answer WhatsApp messages. Call agents are linked to a WEBJS call session and a provider-side agent ID."
+          description="Chat agents answer WhatsApp. Call agents link a WEBJS session."
           action={
             <Button variant="ghost" size="sm" onClick={() => void load()} disabled={loading}>
               <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> Refresh

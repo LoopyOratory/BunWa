@@ -227,7 +227,7 @@ export function ExternalMcpServersDialog({
         <DialogHeader>
           <DialogTitle>External MCP servers</DialogTitle>
           <DialogDescription>
-            Connect third-party MCP servers. Their tools are cached here, then agents select which ones they may call.
+            Third-party MCP servers. Their tools become selectable in agents.
           </DialogDescription>
         </DialogHeader>
 
@@ -284,7 +284,7 @@ export function ExternalMcpServersDialog({
                   <p className="text-[11px] text-muted-foreground">
                     {editingId && editingServer
                       ? editingServer.headerNames.length > 0
-                        ? `Stored headers: ${editingServer.headerNames.join(", ")}. Leave blank to keep them, or enter a JSON object to replace them.`
+                        ? `Stored: ${editingServer.headerNames.join(", ")}. Blank keeps them; JSON replaces them.`
                         : "No headers stored. Add a JSON object if the server needs auth."
                       : "Stored server-side. Header values are never returned to the browser."}
                   </p>
@@ -324,7 +324,7 @@ export function ExternalMcpServersDialog({
               </div>
             ) : servers.length === 0 ? (
               <p className="rounded-xl border border-dashed border-border/70 p-6 text-center text-sm text-muted-foreground">
-                No external MCP servers yet. Add one above and its tools will show up in the MCP skill picker.
+                No servers yet. Add one to import its tools.
               </p>
             ) : (
               <div className="space-y-3">
@@ -434,7 +434,7 @@ export function ExternalMcpServersDialog({
                           <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
                             {server.tools.length === 0 ? (
                               <p className="rounded-xl border border-dashed border-border/70 p-4 text-center text-xs text-muted-foreground">
-                                No tools cached yet. Refresh this server to import its catalogue.
+                                No tools yet — refresh to import.
                               </p>
                             ) : (
                               server.tools.map((tool) => (

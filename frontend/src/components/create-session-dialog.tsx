@@ -326,9 +326,6 @@ export function CreateSessionDialog({ open, onOpenChange, onCreated }: CreateSes
                   </Button>
                 </div>
               )}
-              <p className="text-xs text-muted-foreground">
-                Enter your phone number to receive a pairing code instead of scanning the QR code.
-              </p>
             </div>
           </div>
         )}
