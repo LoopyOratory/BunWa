@@ -107,7 +107,7 @@ export function ProfilesPage() {
   return (
     <PageLayout
       title="User profiles"
-      description="Evidence-linked profiles the agent can read before it replies. Keep facts small, inspectable, and current."
+      description="What the agent knows about each person."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => void load()}>
@@ -461,7 +461,7 @@ function ProfileDetailDialog({
             <Card className="border-border/70 bg-card/70">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">Profile summary</CardTitle>
-                <CardDescription>Short, inspectable text injected into the agent prompt.</CardDescription>
+                <CardDescription>Injected into the agent prompt.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <Textarea
@@ -543,7 +543,7 @@ function ProfileDetailDialog({
 
           <TabsContent value="context" className="mt-0 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm text-muted-foreground">This is the block the agent should receive before replying.</p>
+              <p className="text-sm text-muted-foreground">The block the agent receives before replying.</p>
               <Button
                 variant="outline"
                 size="sm"
@@ -670,7 +670,7 @@ function FactExtractor({ userId, onExtracted }: { userId: string; onExtracted: (
       <CardHeader className="pb-3">
         <CardTitle className="text-base">Extract from a conversation</CardTitle>
         <CardDescription>
-          Paste messages as <code className="text-xs">user: …</code> lines, or plain text. The configured chat model writes facts; you can edit or remove them after.
+          Paste messages as <code className="text-xs">user: …</code> lines, or plain text. Facts stay editable.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

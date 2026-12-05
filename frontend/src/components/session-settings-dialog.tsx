@@ -1368,7 +1368,7 @@ export function SessionSettingsDialog({ open, onOpenChange, session, onSaved, in
                   <div className="space-y-0.5">
                     <h4 className="text-sm font-medium">MCP keys</h4>
                     <p className="text-xs text-muted-foreground">
-                      Model Context Protocol keys for AI assistants that call WhatsApp tools.
+                      Keys for AI assistants calling WhatsApp tools.
                     </p>
                   </div>
 

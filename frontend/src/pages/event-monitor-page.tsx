@@ -132,7 +132,7 @@ export function EventMonitorPage() {
   const uniqueEvents = [...new Set(events.map((e) => e.event))]
 
   return (
-    <PageLayout title="Event monitor" description="Live WebSocket events from your sessions, with the last 30 minutes replayed on open">
+    <PageLayout title="Event monitor" description="Live events, replaying the last 30 minutes.">
       <div className="space-y-6">
         <Alert>
           {connected ? (

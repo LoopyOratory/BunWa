@@ -64,7 +64,26 @@ function walk(dir: string, out: string[] = []): string[] {
 const root = new URL('../src/components/', import.meta.url).pathname;
 const components = walk(root).map((path) => path.slice(root.length));
 
+/** One-line section subtitles, not paragraphs. */
+const HEADER_LIMITS: Record<string, number> = { PageLayout: 80, SectionHeading: 70 };
+
+function longHeaderDescriptions(source: string): Array<[string, number]> {
+  const out: Array<[string, number]> = [];
+  for (const match of source.matchAll(/<(\w+)\b[\s\S]{0,300}?\bdescription="([^"]+)"/g)) {
+    const limit = HEADER_LIMITS[match[1]];
+    if (limit && match[2].length > limit) out.push([match[1], match[2].length]);
+  }
+  return out;
+}
+
 describe('component copy budget', () => {
+  test('section descriptions stay on one line', () => {
+    for (const file of components) {
+      const offenders = longHeaderDescriptions(readFileSync(join(root, file), 'utf8'));
+      expect(offenders, file).toEqual([]);
+    }
+  });
+
   test(`no unlisted component holds more than ${MAX_UNLISTED} long paragraph`, () => {
     const offenders = components
       .filter((file) => !(file in BUDGET))

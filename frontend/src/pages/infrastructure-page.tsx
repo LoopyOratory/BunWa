@@ -154,8 +154,7 @@ export function InfrastructurePage() {
                     Database
                   </CardTitle>
                   <CardDescription>
-                    Session storage backend. Changes apply to sessions started after saving;
-                    restart to apply everywhere. Data stays in its current backend.
+                    Applies to sessions started after saving.
                   </CardDescription>
                 </div>
                 {runtimeDriver && (

@@ -147,7 +147,7 @@ export function ResourceMonitor({
     <section className="space-y-3">
       <SectionHeading
         title="Resources"
-        description="Host, process and per-session usage. Browser figures are summed across each session's Chrome processes."
+        description="Host, process and per-session usage."
         action={
           <Button variant="ghost" size="sm" onClick={() => void refresh()} disabled={refreshing}>
             <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />

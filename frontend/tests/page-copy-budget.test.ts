@@ -51,9 +51,28 @@ function proseParagraphs(source: string): number {
 
 const pages = readdirSync(new URL('../src/pages/', import.meta.url)).filter((file) => file.endsWith('.tsx'));
 
+/** One-line page and section subtitles, not paragraphs. */
+const HEADER_LIMITS: Record<string, number> = { PageLayout: 80, SectionHeading: 70 };
+
+function longHeaderDescriptions(source: string): Array<[string, number]> {
+  const out: Array<[string, number]> = [];
+  for (const match of source.matchAll(/<(\w+)\b[\s\S]{0,300}?\bdescription="([^"]+)"/g)) {
+    const limit = HEADER_LIMITS[match[1]];
+    if (limit && match[2].length > limit) out.push([match[1], match[2].length]);
+  }
+  return out;
+}
+
 describe('page copy budget', () => {
   test('every page declares a budget', () => {
     for (const page of pages) expect(BUDGET[page], `${page} has no copy budget`).toBeDefined();
+  });
+
+  test('page and section descriptions stay on one line', () => {
+    for (const page of pages) {
+      const source = readFileSync(new URL(`../src/pages/${page}`, import.meta.url), 'utf8');
+      expect(longHeaderDescriptions(source), page).toEqual([]);
+    }
   });
 
   for (const [page, budget] of Object.entries(BUDGET)) {

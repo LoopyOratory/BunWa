@@ -238,7 +238,7 @@ function BuilderChat({
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className="text-sm text-muted-foreground">The prompt is ready. You can edit it before saving.</p>
+            <p className="text-sm text-muted-foreground">Review and edit before saving.</p>
             <Button onClick={onUsePrompt} disabled={!prompt}>
               <Check className="size-4" /> Use this prompt
             </Button>
@@ -370,7 +370,7 @@ function ModelSettingsDialog({
             <KeyRound className="size-5 text-primary" /> Model provider
           </DialogTitle>
           <DialogDescription>
-            Configure the provider BunWa uses for chat and calls, plus the model to fall back to when the primary fails.
+            The provider for chat and calls, and its fallback.
           </DialogDescription>
         </DialogHeader>
 
@@ -394,9 +394,6 @@ function ModelSettingsDialog({
                   presets={CHAT_PRESETS}
                   onPick={(preset) => applyPreset(preset, "primary")}
                 />
-                <p className="text-xs text-muted-foreground">
-                  Picks a starting point. Every field below stays editable.
-                </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -837,7 +834,7 @@ function CreateAgentDialog({
           <DialogHeader className="border-b border-border/70 px-6 py-4">
             <DialogTitle>Create an agent</DialogTitle>
             <DialogDescription>
-              Build the prompt, add skills, and attach knowledge before the agent goes live.
+              Prompt, skills and knowledge.
             </DialogDescription>
           </DialogHeader>
 
@@ -1038,7 +1035,7 @@ function CreateAgentDialog({
             {step === "Skills" && (
               <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
                 <div className="space-y-3">
-                  <SectionHeading title="Add a skill" description="A skill is a focused instruction the agent can use when the task calls for it." />
+                  <SectionHeading title="Add a skill" description="A focused instruction for specific tasks." />
                   <div className="space-y-2">
                     <Label htmlFor="skill-name">Name</Label>
                     <Input id="skill-name" value={skillName} onChange={(event) => setSkillName(event.target.value)} placeholder="Order lookup" />
@@ -1111,7 +1108,7 @@ function CreateAgentDialog({
                 <div className="space-y-3">
                   <SectionHeading
                     title="Add knowledge"
-                    description="Paste text or upload a document. Documents are indexed after the agent is created."
+                    description="Paste text or upload a document."
                   />
                   <div className="space-y-2">
                     <Label htmlFor="knowledge-name">Name</Label>
@@ -1202,7 +1199,7 @@ function CreateAgentDialog({
               <div className="space-y-4">
                 <SectionHeading
                   title="Tools the voice agent may call"
-                  description="Chat replies use the prompt, skills and knowledge. These are extra actions for the live voice agent — it can only use what you tick here."
+                  description="Extra actions for the live voice agent."
                 />
                 <McpSkillPicker
                   tools={mcpTools}
@@ -1224,7 +1221,7 @@ function CreateAgentDialog({
               <div className="max-w-3xl space-y-4">
                 <SectionHeading
                   title="Human handoff"
-                  description="The group is found by its exact name or created the first time an agent needs it."
+                  description="Created on the first handoff."
                 />
                 <HandoffFields
                   value={handoff}
@@ -1258,7 +1255,7 @@ function CreateAgentDialog({
                   <div className="space-y-3 rounded-2xl border border-border/70 p-4 text-sm">
                     <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Provider-side configuration</p>
                     <p className="text-muted-foreground">
-                      Everything but the link lives at the provider; BunWa stores only the link.
+                      The prompt and voice stay at the provider.
                     </p>
                     <div className="flex flex-wrap gap-x-6 gap-y-2">
                       <span><span className="text-muted-foreground">Call session:</span> {callConfig.session || "—"}</span>
@@ -1897,9 +1894,6 @@ function AgentDetailDialog({
                   <div className="space-y-4 rounded-2xl border border-border/70 bg-muted/20 p-4">
                     <div>
                       <p className="text-sm font-medium">Call agent</p>
-                      <p className="text-xs text-muted-foreground">
-                        Configured at the provider; BunWa needs only the base URL and agent ID.
-                      </p>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-2">
@@ -1939,7 +1933,7 @@ function AgentDetailDialog({
                           placeholder="Hosted agent ID from Fish, ElevenLabs or Google"
                         />
                         <p className="text-xs text-muted-foreground">
-                          Configured at the provider. Only WEBJS sessions can answer calls.
+                          Only WEBJS sessions can answer calls.
                         </p>
                       </div>
                     </div>
@@ -1982,7 +1976,7 @@ function AgentDetailDialog({
                 <div className="space-y-3">
                   <SectionHeading
                     title="Add knowledge"
-                    description="Paste text or upload a document. It is chunked and embedded locally with bge-small."
+                    description="Paste text or upload a document."
                   />
                   <Input value={knowledgeName} onChange={(event) => setKnowledgeName(event.target.value)} placeholder="Source name" />
                   <div className="flex gap-2">
@@ -2008,7 +2002,7 @@ function AgentDetailDialog({
                         onChange={(event) => setKnowledgeFile(event.target.files?.[0] ?? null)}
                       />
                       <p className="text-xs text-muted-foreground">
-                        PDF, DOCX, TXT, Markdown, CSV, or JSON · up to 10 MB.
+                        PDF, DOCX, TXT, MD, CSV or JSON · 10 MB.
                       </p>
                       {knowledgeFile && (
                         <p className="text-xs text-muted-foreground">
@@ -2149,7 +2143,7 @@ function AgentDetailDialog({
                         </Badge>
                       </div>
                       <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">
-                        Live agents call tools with this key. Only the hash is stored for auth.
+                        Live agents call tools with this key.
                       </p>
                       {agentKeyMeta.hasApiKey && (
                         <p className="mt-1 text-[11px] text-muted-foreground/70">
@@ -2242,7 +2236,7 @@ function AgentDetailDialog({
 
               <TabsContent value="analytics" className="mt-0 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-muted-foreground">A quick read — the full dashboard has trends and funnels.</p>
+                  <p className="text-xs text-muted-foreground">A quick read; the dashboard has trends.</p>
                   {agent && (
                     <Button variant="outline" size="sm" asChild>
                       <Link to={`/agent-analytics?agentId=${agent.id}`}>Open full analytics</Link>

@@ -370,7 +370,7 @@ export function TemplatesPage() {
             <DialogHeader>
               <DialogTitle>Preview and send: {previewTemplate?.name}</DialogTitle>
               <DialogDescription>
-                Fill in the variable values, preview the rendered message and send it to a chat.
+                Fill the variables, preview, then send.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
